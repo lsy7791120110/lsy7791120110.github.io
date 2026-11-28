@@ -55,7 +55,20 @@ def draw_pdf(output,sections,css,archive,title,lang,resume=False):
         rect=fitz.Rect(43,40,552,790 if resume else 800)
         more,filled=story.place(rect)
         if more:raise RuntimeError(f'{output.name}: page {index+1} exceeds A4 content area')
-        device=writer.begin_page(fitz.paper_rect('a4'));story.draw(device);writer.end_page()
+        device=writer.begin_page(fitz.paper_rect('a4'))
+        story.draw(device)
+        if resume:
+            footer = fitz.Story(
+                html=f'<p style="font-size:8pt;color:#465567;margin:0">Soyeon Lee</p>',
+                user_css=FONT_CSS, archive=fitz.Archive(str(archive)))
+            footer.place(fitz.Rect(43,811,552,835))
+            footer.draw(device)
+            ordinal = fitz.Story(
+                html=f'<p style="font-size:8pt;text-align:right;color:#465567;margin:0">{index+1} / {len(sections)}</p>',
+                user_css=FONT_CSS, archive=fitz.Archive(str(archive)))
+            ordinal.place(fitz.Rect(510,811,552,835))
+            ordinal.draw(device)
+        writer.end_page()
     writer.close()
     doc=fitz.open(raw)
     url='https://lsy7791120110.github.io/'+('en/' if lang=='EN' else '')
@@ -69,8 +82,6 @@ def draw_pdf(output,sections,css,archive,title,lang,resume=False):
                 page.insert_link({'kind':fitz.LINK_URI,'from':rect,'uri':target})
         if resume:
             page.draw_line((43,806),(552,806),color=(.72,.76,.80),width=.5)
-            page.insert_text((43,820),'Soyeon Lee',fontsize=8,color=(.28,.34,.42))
-            page.insert_text((528,820),f'{index+1} / {len(doc)}',fontsize=8,color=(.28,.34,.42))
     doc.set_metadata({'title':title,'author':'Soyeon Lee','subject':'Resume' if resume else 'Portfolio'})
     doc.subset_fonts();doc.save(output,garbage=4,deflate=True);doc.close()
     check=fitz.open(output)

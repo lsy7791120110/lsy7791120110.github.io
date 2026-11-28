@@ -7,14 +7,14 @@ window.PUBLIC_PROFILE = {
     "department": "Department of Pharmacy",
     "degree": "M.S. in Pharmacy",
     "field": "Medicinal chemistry research",
-    "period": "2024.03 – 2026.02",
+    "period": "2024.03 - 2026.02",
     "gpa": "4.00 / 4.3"
   },
   "bachelor": {
     "school": "Dongguk University",
     "department": "Teacher education program completed",
     "degree": "B.S. in Chemistry",
-    "period": "2020.03 – 2024.02",
+    "period": "2020.03 - 2024.02",
     "gpa": "4.38 / 4.5",
     "honor": ""
   },
@@ -23,7 +23,7 @@ window.PUBLIC_PROFILE = {
       "id": "nucleoside",
       "type": "research",
       "tag": "Master’s thesis",
-      "period": "2024.03 – 2025.09",
+      "period": "2024.03 - 2025.09",
       "title": "2',2'-Difluoro Carbocyclic Nucleoside",
       "subtitle": "Synthesis of carbocyclic nucleoside analogues",
       "description": "Improved nucleobase coupling yield from 10% to 35%. Synthesized 10 final analogues and confirmed their structures by NMR and external HRMS.",
@@ -57,7 +57,7 @@ window.PUBLIC_PROFILE = {
       "id": "a2a",
       "type": "research",
       "tag": "Collaborative research",
-      "period": "2025.01 – 2025.09",
+      "period": "2025.01 - 2025.09",
       "title": "A2A Adenosine Receptor",
       "subtitle": "C2-aryl analogue synthesis and binding-data analysis",
       "description": "Synthesized 10 analogues. In external binding assays, the phenyl (13a) and meta-cyano (13h) analogues showed 90% hA2AAR binding inhibition at 10 μM.",
@@ -120,7 +120,7 @@ window.PUBLIC_PROFILE = {
       "id": "heterocycle",
       "type": "research",
       "tag": "Undergraduate research",
-      "period": "2021.12 – 2022.12",
+      "period": "2021.12 - 2022.12",
       "title": "Heterocyclic Compound Library",
       "subtitle": "Heterocyclic small-molecule library",
       "description": "Synthesized approximately 50 compounds and documented the synthesis and analytical data for 21 in an undergraduate thesis.",
@@ -146,7 +146,7 @@ window.PUBLIC_PROFILE = {
       "id": "ai",
       "type": "digital",
       "tag": "Applied AI · education",
-      "period": "2025.12 – Present",
+      "period": "2025.12 - Present",
       "title": "AI-Assisted Teaching Tools",
       "subtitle": "Question database · PDF-to-HWPX conversion · Score reports",
       "description": "Use generative AI to build and revise a question database, a PDF-to-HWPX converter and an Excel score-report tool. These tools support teaching-material preparation and weekly tests.",
@@ -173,24 +173,29 @@ window.PUBLIC_PROFILE = {
       "scope": "Defined requirements, checked AI-generated outputs and revised the tools through classroom use."
     }
   ],
+  "teachingAssistant": {
+    "organization": "Seoul National University College of Pharmacy",
+    "role": "Lead Teaching Assistant",
+    "description": "Coordinated exam schedules and room bookings with the course instructor and prepared exam notices for students."
+  },
   "jobs": [
     {
-      "organization": "Time Education — Mirae Tamgu",
+      "organization": "Time Education (Mirae Tamgu)",
       "role": "Science Instructor, Mokdong Center (Middle School Science)",
-      "period": "2025.12 – Present",
+      "period": "2025.12 - Present",
       "description": "Teach middle school science and prepare lessons and textbooks. Use AI to create illustrations and build tools for question management, document conversion and student score reports."
     },
     {
       "organization": "Daerim Udeungsaeng Academy",
       "role": "Science Instructor",
-      "period": "2022.12 – 2023.12",
-      "description": "Taught science to students in grades 7–9."
+      "period": "2022.12 - 2023.12",
+      "description": "Taught science to students in grades 7-9."
     },
     {
       "organization": "Jungang Sky Academy",
       "role": "Science Instructor",
-      "period": "2022.03 – 2023.03",
-      "description": "Taught science to students in grades 9–11."
+      "period": "2022.03 - 2023.03",
+      "description": "Taught science to students in grades 9-11."
     }
   ],
   "volunteer": {
@@ -206,8 +211,8 @@ window.PUBLIC_PROFILE = {
     "total": "456 h",
     "label": "Educational mentoring",
     "items": [
-      "Online mathematics/English mentoring, KT (2022–2023) · 256 h",
-      "High-school science mentoring at a community child center (2022–2023) · 100 h",
+      "Online mathematics/English mentoring, KT (2022-2023) · 256 h",
+      "High-school science mentoring at a community child center (2022-2023) · 100 h",
       "Science mentoring, Changdong Youth Center (2023) · 100 h"
     ]
   },
@@ -218,7 +223,7 @@ window.PUBLIC_PROFILE = {
   ],
   "honors": [
     "Graduated with highest honors, Dongguk University · 2024.02",
-    "Semester academic honors, seven times · 2020–2023"
+    "Semester academic honors, seven times · 2020-2023"
   ],
   "poster": {
     "title": "20th Medicinal Chemistry Division Summer Workshop",
@@ -227,14 +232,14 @@ window.PUBLIC_PROFILE = {
     "topic": "2′,2′-Difluoro carbocyclic nucleoside analogues"
   },
   "otherActivities": [
-    "Treasurer, Chemistry Student Council, Dongguk University · 2022.03–2023.02",
-    "Education lead, sign-language club, Dongguk University · 2020.09–2021.12",
-    "University Student Consumer Panel, Orion · Blind taste and texture testing; packaging and purchase-intent feedback · 2021.02–2021.12"
+    "Treasurer, Chemistry Student Council, Dongguk University · 2022.03-2023.02",
+    "Education lead, sign-language club, Dongguk University · 2020.09-2021.12",
+    "University Student Consumer Panel, Orion · Blind taste and texture testing; packaging and purchase-intent feedback · 2021.02-2021.12"
   ],
   "training": [
     "Introductory Schrödinger training · 2025.02.21 · 6 h",
     "Gaussian DFT calculations · computational chemistry coursework",
-    "Pharmaceutical & Biopharmaceutical Quality Training · QC/QA · 2021.08.08–08.09 · 14 h"
+    "Pharmaceutical & Biopharmaceutical Quality Training · QC/QA · 2021.08.08-08.09 · 14 h"
   ],
   "locale": "en",
   "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I now teach science and use generative AI to develop teaching materials and tools for question management, document conversion and score reporting.",

@@ -9,7 +9,7 @@
     const item=(title,date,body)=>`<article class="resume-item"><div class="resume-item-head"><h3>${sci(title)}</h3><span>${esc(date)}</span></div>${body}</article>`;
     const contact=p.contact;
     return `<header class="resume-header"><h1>${esc(p.name)}</h1>${!en?`<p class="english-name">${esc(p.englishName)}</p>`:''}<p class="resume-contact"><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a><span> · </span><a href="${esc(contact.linkedin)}">linkedin.com/in/soyeon-lee-558439242</a><span> · </span><a href="${esc(contact.portfolio)}${en?'en/':''}">lsy7791120110.github.io</a></p><p class="resume-summary">${esc(p.resumeSummary)}</p></header>`+
-    section(t('학력','EDUCATION'),[p.master,p.bachelor].map((d,i)=>item(d.school,d.period,`<p>${esc([d.degree,d.department,`GPA ${d.gpa}`].filter(Boolean).join(' · '))}</p>${d.field?`<p>${esc(d.field)}</p>`:''}${i===1?`<p>${esc(p.honors.join(' · '))}</p>`:''}`)).join(''))+
+    section(t('학력','EDUCATION'),[p.master,p.bachelor].map((d,i)=>item(d.school,d.period,`<p>${esc([d.degree,d.department,`GPA ${d.gpa}`].filter(Boolean).join(' · '))}</p>${d.field?`<p>${esc(d.field)}</p>`:''}${i===0&&p.teachingAssistant?`<p class="resume-ta"><strong>${esc(p.teachingAssistant.role)}</strong>: ${esc(p.teachingAssistant.description)}</p>`:''}${i===1?`<p>${esc(p.honors.join(' · '))}</p>`:''}`)).join(''))+
     section(t('연구 경험','RESEARCH EXPERIENCE'),p.research.filter(r=>r.type==='research').map(r=>item(r.title,r.period,`<p class="resume-role">${esc(r.tag)}</p><ul>${lines([r.description,r.scope])}</ul>`)).join(''))+
     '<!-- resume-page-break -->'+
     section(t('경력 및 AI 활용','EXPERIENCE & APPLIED AI'),p.jobs.map(j=>item(j.organization,j.period,`<p class="resume-role">${esc(j.role)}</p><p>${esc(j.description)}</p>`)).join('')+p.research.filter(r=>r.type==='digital').map(r=>`<ul class="ai-achievements">${lines([r.description,...r.sections.filter(s=>s.title===(en?'Textbooks and visual materials':'교재와 시각 자료')).map(s=>s.body)])}</ul>`).join(''))+
@@ -22,8 +22,7 @@
   if(typeof document!=='undefined'){
     const p=root.PUBLIC_PROFILE, en=document.documentElement.lang==='en';
     const main=document.querySelector('#resume-content');
-    if(main&&p){main.innerHTML=renderResume(p,en);document.title=en?'Soyeon Lee — Resume':'이소연 — 이력서';}
+    if(main&&p){main.innerHTML=renderResume(p,en);document.title=en?'Soyeon Lee | Resume':'이소연 | 이력서';}
     document.querySelector('#save-resume')?.addEventListener('click',async()=>{await document.fonts.ready;window.print();});
   }
 })(typeof window==='undefined'?globalThis:window);
-

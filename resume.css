@@ -4,3 +4,5 @@
 .cv-toolbar .cv-download{display:inline-flex;align-items:center;justify-content:center;min-height:42px;background:#253b54;color:white;padding:10px 15px;border-radius:6px;font-weight:600;text-decoration:none}.cv-toolbar button{background:white;color:#253b54;border:1px solid #cbd2db}.cv-toolbar>div{flex-wrap:wrap;gap:12px}.cv-toolbar a,.cv-toolbar button{min-height:42px}.cv-toolbar>div>a:not(.cv-download){display:inline-flex;align-items:center}@media print{.cv-toolbar .cv-download{display:none}}
 
 @media print{.cv-sheet>section:nth-of-type(3){break-before:page}}
+
+.resume-ta{margin-top:5px}
