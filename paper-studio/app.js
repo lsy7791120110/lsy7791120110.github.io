@@ -1,24 +1,57 @@
-import {prepareProject,thesisSections,stages,ensureSection,orderParagraphs} from './project.js?v=3';
-import {showCompare,renderChecks} from './templates.js?v=3';
-import {editOutline} from './outline.js?v=3';
-import {uid,project,bibliography,clone,fields,doiKey,clean,runText} from './model.js?v=3';
-import {openDB,listProjects,getProject,getAssets,commit} from './storage.js?v=3';
-import {makeBackup,readBackup,hashBytes} from './backup.js?v=3';
-import {inspectPDF} from './pdf.js?v=3';
-import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=3';
-import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=3';
-import {importDialog} from './importer.js?v=3';
-import {renderExports} from './export-panel.js?v=3';
-import {exportReview} from './export-data.js?v=3';
-import {Editor} from './editor.js?v=3';
-import {Library} from './library.js?v=3';
-import {review} from './metadata.js?v=3';
-import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=3';
+import {prepareProject,thesisSections,stages,ensureSection,orderParagraphs} from './project.js?v=4';
+import {showCompare,renderChecks} from './templates.js?v=4';
+import {editOutline} from './outline.js?v=4';
+import {uid,project,bibliography,clone,fields,doiKey,clean,runText} from './model.js?v=4';
+import {openDB,listProjects,getProject,getAssets,commit} from './storage.js?v=4';
+import {makeBackup,readBackup,hashBytes} from './backup.js?v=4';
+import {inspectPDF} from './pdf.js?v=4';
+import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=4';
+import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=4';
+import {importDialog} from './importer.js?v=4';
+import {renderExports} from './export-panel.js?v=4';
+import {exportReview} from './export-data.js?v=4';
+import {Editor} from './editor.js?v=4';
+import {Library} from './library.js?v=4';
+import {review} from './metadata.js?v=4';
+import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=4';
+
+const platform=navigator.userAgentData?.platform || navigator.platform || '';
+if(/Win/i.test(platform))document.documentElement.dataset.platform='windows';
+else if(/Mac|iPhone|iPad|iPod/i.test(platform))document.documentElement.dataset.platform='apple';
 
 let current, assets=new Map(), pending=new Map(), generation=0, saved=0, saving=null, storageError=null, busy=false, opening=false;
 const editor=new Editor(()=>current,changed,showCitation);
 const lib=new Library(()=>current,()=>assets,changed,insertNote,openImport,{citePaper,attachPDF});
-function status(s,ok=false){const el=$('#saveStatus');el.textContent=s;el.className=ok?'saved':'';const extra=$('#stageSave');extra.textContent=s;extra.className=el.className;}
+const backupTimes=new Map();
+const backupKey=id=>'soyeon-backup-created-'+id;
+const backupFormat=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function showBackupTime(){
+  if(!current)return;
+  let ts=backupTimes.get(current.id)||0;
+  try{
+    const recorded=Number(localStorage.getItem(backupKey(current.id)));
+    if(recorded>0 && Number.isFinite(new Date(recorded).getTime()))ts=Math.max(ts,recorded);
+  }catch{}
+  const el=$('#backupTime');
+  if(ts)el.textContent='마지막 백업 생성 '+backupFormat.format(ts);
+  else el.innerHTML='<span class="backup-origin">이 브라우저의 </span>백업 기록 없음';
+}
+window.addEventListener('storage',e=>{if(current && (e.key===backupKey(current.id)||e.key===null)){backupTimes.delete(current.id);showBackupTime();}});
+function saveStatus(){
+  const el=$('#saveStatus'),failed=!!storageError;
+  const state=failed?'error':saved<generation?'pending':'saved';
+  const label=failed?'자동 저장 실패':state==='pending'?'저장 중…':'자동 저장됨';
+  if(el.dataset.state!==state){
+    el.dataset.state=state;
+    el.innerHTML=(state==='saved'?icon('check',14):'')+esc(label);
+  }
+  $('#saveProblem').hidden=!failed;
+  if(failed){
+    const conflict=storageError.name==='ConflictError';
+    $('#saveHelp').textContent=conflict?'다른 탭에서 이 원고가 변경되었습니다. 이 탭의 내용을 백업한 뒤 원고를 다시 여세요.':'이 탭에 아직 저장되지 않은 변경이 있습니다. 내용을 백업하고 브라우저 저장 공간을 확인하세요.';
+    $('#retrySave').hidden=conflict;
+  }
+}
 function summaries(){
   const p=current, refs=bibliography(p),{entries,numbers}=refs;
   lib.refreshCitationStatus(refs);
@@ -31,7 +64,7 @@ function summaries(){
   if($('#copyRefs'))$('#copyRefs').onclick=()=>copy('refs');
 }
 function changed(){
-  current.updated=Date.now();generation++;summaries();status('저장 중…');
+  current.updated=Date.now();generation++;summaries();saveStatus();
   flush().catch(()=>{});
 }
 function flush() {
@@ -45,9 +78,9 @@ function flush() {
       attachments.forEach(a=>pending.delete(a.paperId));
       saved=at;
     }
-    storageError=null;status('자동 저장됨',true);
+    storageError=null;saveStatus();
   })().catch(e=>{
-    storageError=e;status('저장 실패 · 백업 필요');
+    storageError=e;saveStatus();
     toast(e.name==='ConflictError'?e.message:'브라우저에 저장할 수 없습니다. 프로젝트를 백업하고 저장 공간을 확인하세요.',true);throw e;
   }).finally(()=>{saving=null;if(!storageError && saved<generation)flush().catch(()=>{});});
   return saving;
@@ -59,7 +92,7 @@ async function openProject(id){
   let position;try{position=JSON.parse(sessionStorage.getItem('soyeon-view-'+id));}catch{}
   editor.render(true);stageUI();lib.reset();
   if(position && assets.get(position.paperId)?.pages[position.page-1])lib.open(position.paperId,position.page);
-  summaries();status('자동 저장됨',true);
+  summaries();saveStatus();showBackupTime();
 }
 function gate(){if(busy || opening){toast('진행 중인 작업이 끝난 뒤 다시 시도하세요.');return false;}return true;}
 async function switchTo(id){
@@ -106,13 +139,12 @@ function sectionHeader(){
   $('#activeSection').innerHTML=p.sections.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join('');$('#activeSection').value=p.activeSection;$('#sectionQuestion').textContent=s?.prompt||'';
 }
 function stageUI(){
-  const p=current,stage=p.stage;$('#stageSave').hidden=stage==='draft';
-  $('#stages').innerHTML=Object.entries(stages).map(([k,v])=>'<button data-stage="'+k+'" '+(k===stage?'aria-current="step"':'')+'>'+v+'</button>').join('');
+  const p=current,stage=p.stage,icons={evidence:'library',draft:'pen',review:'download'};
+  $('#stages').innerHTML=Object.entries(stages).map(([k,v])=>'<button data-stage="'+k+'" '+(k===stage?'aria-current="step"':'')+'>'+icon(icons[k],15)+v+'</button>').join('');
   $$('#stages button').forEach(b=>b.onclick=()=>setStage(b.dataset.stage));
   $('#workArea').dataset.view=stage;$('#workArea').hidden=stage==='review';$('#checkPanel').hidden=stage!=='review';
+  $('#resumeDraft').hidden=stage==='draft';
   $('#questionPanel').hidden=stage!=='evidence';$('#questionText').value=p.question;
-  $('#nextStage').textContent=stage==='evidence'?'집필 시작하기':'내보내기';
-  if(stage==='evidence')$('.research').append($('#searchPanel'));else $('.references').before($('#searchPanel'));
   if(stage==='review'){checks();renderExports($('#exportsPage'),p,editor.active,d=>review(d,()=>{changed();stageUI();},null,p,p.papers));}
   else $('#exportsPage').replaceChildren();
 }
@@ -207,7 +239,7 @@ function showCitation(run,remove){
   const box=modal('본문 인용','<p>'+esc(intact?(paper.meta.title||paper.filename||paper.meta.doi||paper.details.url):'인용 연결 확인 필요')+'</p>'+
     (note?'<p>'+esc(note.quote||note.memo)+'</p><p class="small">'+esc([note.page?'PDF '+note.page+'쪽':'',note.label].filter(Boolean).join(' · '))+'</p>':'')+
     '<div class="actions"><button id="removeCite" class="outline danger-text">이 인용 빼기</button>'+(intact?'<button id="jump" class="primary">인용한 자료 열기</button>':'')+'</div>');
-  if(intact)$('#jump',box).onclick=()=>{closeModal();lib.open(paper.id,note?note.page:1,note);};
+  if(intact)$('#jump',box).onclick=()=>{closeModal();if(matchMedia('(max-width: 800px)').matches)setStage('evidence');lib.open(paper.id,note?note.page:1,note);};
   $('#removeCite',box).onclick=()=>{closeModal();remove();};
 }
 async function copy(mode){
@@ -219,19 +251,26 @@ async function copy(mode){
 }
 function exportDialog(){setStage('review');}
 async function backup(){
-  if(!gate())return;
-  if(!current)return;const p=clone(current), copies=new Map(assets);
-  try{const blob=await makeBackup(p,copies);download(blob,safeName(p.name)+'-'+new Date().toISOString().slice(0,10)+'.soyeon.zip');toast('PDF·원고·메모를 담은 백업을 만들었습니다. 공유에 주의하세요.');}catch(e){toast(e.message,true);}
+  if(!current || !gate())return;
+  const p=clone(current), copies=new Map(assets);busy=true;
+  try{
+    const blob=await makeBackup(p,copies);
+    download(blob,safeName(p.name)+'-'+new Date().toISOString().slice(0,10)+'.soyeon.zip');
+    const timestamp=Date.now();backupTimes.set(p.id,timestamp);
+    try{localStorage.setItem(backupKey(p.id),String(timestamp));}catch{}
+    showBackupTime();toast('백업 파일을 생성했습니다. 다운로드 목록에서 파일을 확인하세요.');
+  }catch(e){toast('백업을 만들 수 없습니다. '+e.message,true);}
+  finally{busy=false;}
 }
 async function restore(f){
-  if(!f||!gate())return;busy=true;document.querySelector('main').inert=true;status('백업 확인 중…');
+  if(!f||!gate())return;busy=true;document.querySelector('main').inert=true;
   try{
     const {p,assets:restored}=await readBackup(f);
     const all=await listProjects(),names=new Set(all.map(p=>p.name)), name=p.name;let i=1;
     while(names.has(p.name)){p.name=name+' (복원'+(i===1?'':' '+i)+')';i++;}
     if(storageError)throw Error('현재 편집을 먼저 백업하고 저장된 프로젝트를 다시 여세요.');
     await flush();await commit(p,0,restored);await openProject(p.id);if($('#modal').open)closeModal();toast('새 프로젝트로 복원했습니다.'); 
-  }catch(e){toast('복원 실패 · '+e.message,true);}finally{busy=false;document.querySelector('main').inert=false;if(!storageError)status('자동 저장됨',true);}
+  }catch(e){toast('복원 실패 · '+e.message,true);}finally{busy=false;document.querySelector('main').inert=false;saveStatus();}
 }
 $('#projects').onclick=()=>projects().catch(e=>toast(e.message,true));$('#projectSettings').onclick=settings;$('#styleButton').onclick=settings;$('#backup').onclick=backup;
 $('#closeModal').onclick=closeModal;$('#restore').onclick=()=>{if(gate())$('#backupInput').click();};
@@ -244,7 +283,14 @@ $('#newManuscript').onclick=createForm;$('#openManuscript').onclick=()=>projects
 $('#addRecord').onclick=addRecord;$('#importPapers').onclick=openImport;
 $('#resumeDraft').onclick=()=>{setStage('draft');const pos=editor.currentOffsets();if(pos)editor.select(pos.start,pos.end);};
 $('#questionText').oninput=e=>{current.question=e.target.value;changed();};
-$('#nextStage').onclick=()=>setStage(current.stage==='evidence'?'draft':'review');
+$('#rescueBackup').onclick=backup;
+$('#retrySave').onclick=()=>{if(storageError?.name!=='ConflictError'){storageError=null;saveStatus();flush().catch(()=>{});}};
+document.addEventListener('click',event=>{
+  for(const menu of $$('.menu[open]'))if(!menu.contains(event.target)||event.target.closest('button'))menu.open=false;
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')for(const menu of $$('.menu[open]')){menu.open=false;$('summary',menu).focus();}
+});
 $('#compare').onclick=()=>showCompare(current,n=>lib.open(n.paperId,n.page,n));
 $('#outline').onclick=()=>editOutline(current,()=>{editor.render();changed();});
 $('#activeSection').onchange=e=>{current.activeSection=e.target.value;ensureSection(current);orderParagraphs(current);editor.render(true);changed();};
@@ -254,4 +300,8 @@ try{
   await openDB();const id=new URLSearchParams(location.hash.slice(1)).get('project');
   if(id && await getProject(id))await openProject(id);else showScreen(false);
   document.querySelector('main').inert=false;
-}catch(e){status('저장소 열기 실패');toast('브라우저 저장소를 열 수 없습니다. 사이트 데이터 저장 권한을 확인하세요.',true);}
+}catch(e){
+  const warning=$('#homeError');warning.hidden=false;warning.textContent='브라우저 저장소를 열 수 없습니다. 사이트 데이터 저장 권한을 확인하고 새로고침하세요.';
+  showScreen(false);document.querySelector('main').inert=false;
+  $('#newManuscript').disabled=true;$('#openManuscript').disabled=true;
+}

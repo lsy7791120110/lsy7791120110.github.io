@@ -1,7 +1,9 @@
-import {escapeHTML} from './format.js?v=3';
+import {escapeHTML} from './format.js?v=4';
 export const $ = (s,scope=document)=>scope.querySelector(s);
 export const $$ = (s,scope=document)=>[...scope.querySelectorAll(s)];
 const paths = {
+  newPaper:'<path d="M5 2.5h9l5 5v14H5zM14 3v5h5M8 14h8m-4-4v8"/>',
+  more:'<circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="20" cy="12" r="1" fill="currentColor"/>',
   book:'<path d="M3 4.5c3-1 6-.5 9 1.5 3-2 6-2.5 9-1.5v14c-3-1-6-.5-9 1.5-3-2-6-2.5-9-1.5zM12 6v14"/>',
   folder:'<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   library:'<path d="M3 4h4v16H3zM9 4h4v16H9zM15 5l4-1 3 15-4 1z"/>',

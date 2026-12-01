@@ -1,13 +1,13 @@
-import {clean,doiKey,fields,normalizeDOI,uid,validDOI} from './model.js?v=3';
-import {webURL} from './project.js?v=3';
-import {lookupDOI} from './crossref.js?v=3';
-import {parseImportText} from './bib-import.js?v=3';
-import {hashBytes} from './backup.js?v=3';
-import {inspectPDF} from './pdf.js?v=3';
-import {documentKinds} from './templates.js?v=3';
-import {fieldNames} from './metadata.js?v=3';
-import {readingFields,bindReading,readReading} from './reading.js?v=3';
-import {modal,closeModal,$,$$,esc,icon,toast} from './ui.js?v=3';
+import {clean,doiKey,fields,normalizeDOI,uid,validDOI} from './model.js?v=4';
+import {webURL} from './project.js?v=4';
+import {lookupDOI} from './crossref.js?v=4';
+import {parseImportText} from './bib-import.js?v=4';
+import {hashBytes} from './backup.js?v=4';
+import {inspectPDF} from './pdf.js?v=4';
+import {documentKinds} from './templates.js?v=4';
+import {fieldNames} from './metadata.js?v=4';
+import {readingFields,bindReading,readReading} from './reading.js?v=4';
+import {modal,closeModal,$,$$,esc,icon,toast} from './ui.js?v=4';
 
 const aiPrompt='조건에 맞는 논문을 찾아줘. 추천 이유는 따로 쓰고, 마지막에는 복사용 블록을 만들어줘. 실제로 확인한 논문만 골라 DOI 링크를 한 줄에 하나씩 줘. DOI가 없으면 확인한 공식 URL을 줘. 모르는 DOI나 서지정보는 만들지 마.';
 const emptyMeta=()=>Object.fromEntries(fields.map(k=>[k,'']));

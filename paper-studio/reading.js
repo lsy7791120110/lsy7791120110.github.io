@@ -1,4 +1,4 @@
-import {esc} from './ui.js?v=3';
+import {esc} from './ui.js?v=4';
 
 const selectors = {
   reason: 'readingReason',

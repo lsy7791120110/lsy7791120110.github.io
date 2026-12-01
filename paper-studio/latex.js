@@ -1,5 +1,5 @@
-import {inlineCitations, normalizeDOI} from './model.js?v=3';
-import {bibKey, exportReview} from './export-data.js?v=3';
+import {inlineCitations, normalizeDOI} from './model.js?v=4';
+import {bibKey, exportReview} from './export-data.js?v=4';
 
 const special = {
   '\\': '\\textbackslash{}', '{': '\\textbraceleft{}', '}': '\\textbraceright{}',

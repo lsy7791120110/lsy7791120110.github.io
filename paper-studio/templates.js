@@ -1,5 +1,5 @@
-import {resolvesTo,runText} from './model.js?v=3';
-import { $, $$, esc, modal, closeModal } from './ui.js?v=3';
+import {resolvesTo,runText} from './model.js?v=4';
+import { $, $$, esc, modal, closeModal } from './ui.js?v=4';
 
 export const documentKinds = {
   article: '저널 논문', law: '법령', guideline: '가이드라인', report: '기관 보고서', dataset: '데이터셋', thesis:'학위논문'

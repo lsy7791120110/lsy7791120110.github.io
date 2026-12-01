@@ -1,4 +1,4 @@
-.template-disclosure{margin:.7rem 0;padding:.65rem .8rem;border:1px solid var(--line);border-radius:7px;background:#fbf8f3}
+.template-disclosure{margin:.7rem 0;padding:.65rem .8rem;border:1px solid var(--line);border-radius:7px;background:var(--base)}
 .template-disclosure>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem}
 .template-fields,.comparison-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .8rem}
 .template-fields textarea{min-height:4rem}
@@ -7,7 +7,7 @@
 .comparison-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:left;word-break:normal;overflow-wrap:anywhere;font-size:.88rem}
 .comparison-table caption{text-align:left;padding:.7rem .85rem;color:var(--accent);font-weight:600;background:var(--soft)}
 .comparison-table th,.comparison-table td{padding:.65rem .75rem;vertical-align:top;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:pre-wrap}
-.comparison-table th{font-weight:600;background:#f1ede6}
+.comparison-table th{font-weight:600;background:var(--base)}
 .comparison-table th:first-child{width:7rem}
 .comparison-table th:last-child,.comparison-table td:last-child{border-right:0}
 .comparison-table tr:last-child td,.comparison-table tbody tr:last-child th{border-bottom:0}
@@ -15,7 +15,7 @@
 .comparison-table a,.check-block a{color:var(--accent);text-underline-offset:3px}
 .comparison-pager{display:flex;gap:.5rem;justify-content:end;margin-top:.65rem}
 .template-empty{padding:1.2rem .4rem;color:var(--muted)}
-.template-muted{color:#837c75;font-size:.86em}
+.template-muted{color:var(--faint);font-size:.86em}
 .submission-checks{display:grid;gap:1rem}
 .check-block{padding:1.05rem 1.15rem;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 .check-block h3{display:flex;justify-content:space-between;align-items:center;gap:1rem;font-size:1.04rem;margin:.15rem 0 .7rem;letter-spacing:-.025em}

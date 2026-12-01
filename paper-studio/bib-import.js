@@ -1,4 +1,4 @@
-import {fields, normalizeDOI} from './model.js?v=3';
+import {fields, normalizeDOI} from './model.js?v=4';
 
 const accents = {'`':'\u0300',"'":'\u0301','^':'\u0302','~':'\u0303','=':'\u0304',u:'\u0306','.':'\u0307','"':'\u0308',r:'\u030a',H:'\u030b',v:'\u030c',d:'\u0323',c:'\u0327',k:'\u0328',b:'\u0331'};
 const commands = {LaTeX:'LaTeX',TeX:'TeX',ae:'æ',AE:'Æ',oe:'œ',OE:'Œ',o:'ø',O:'Ø',aa:'å',AA:'Å',ss:'ß',l:'ł',L:'Ł',i:'ı',j:'ȷ',textbraceleft:'{',textbraceright:'}',textasciicircum:'^',textasciitilde:'~',textbackslash:'\\',textendash:'–',textemdash:'—',ldots:'…',quad:' ',qquad:' '};

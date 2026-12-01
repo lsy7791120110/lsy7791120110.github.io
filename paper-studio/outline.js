@@ -1,6 +1,6 @@
-import {uid} from './model.js?v=3';
-import {ensureSection,orderParagraphs} from './project.js?v=3';
-import {modal,closeModal,esc,$,$$,icon} from './ui.js?v=3';
+import {uid} from './model.js?v=4';
+import {ensureSection,orderParagraphs} from './project.js?v=4';
+import {modal,closeModal,esc,$,$$,icon} from './ui.js?v=4';
 export function editOutline(p,done){
   const draft=structuredClone(p.sections);
   const box=modal('목차 편집','<p class="small">절의 이름과 질문, 순서를 바꿀 수 있습니다. 초록은 본문을 쓴 뒤 추가해도 됩니다.</p><div id="outlineRows"></div><div class="actions"><button id="addSection" class="outline">절 추가</button><button id="saveOutline" class="primary">목차 저장</button></div>');

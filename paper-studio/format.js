@@ -1,4 +1,4 @@
-import {authorInitials,bibliography,plain,inlineCitations} from './model.js?v=3';
+import {authorInitials,bibliography,plain,inlineCitations} from './model.js?v=4';
 export const escapeHTML = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function acs(meta,rich) {
   const str = rich ? escapeHTML : String;

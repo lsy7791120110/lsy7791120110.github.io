@@ -1,11 +1,11 @@
-import {mountTextLayer} from './selection.js?v=3';
-import {documentKinds} from './templates.js?v=3';
-import {webURL} from './project.js?v=3';
-import {$,$$,esc,icon,modal,closeModal,toast} from './ui.js?v=3';
-import {searchPages,openPDF} from './pdf.js?v=3';
-import {uid, bibliography, normalizeDOI, validDOI} from './model.js?v=3';
-import {readingFields, bindReading, readReading, firstReadingPage} from './reading.js?v=3';
-import {review} from './metadata.js?v=3';
+import {mountTextLayer} from './selection.js?v=4';
+import {documentKinds} from './templates.js?v=4';
+import {webURL} from './project.js?v=4';
+import {$,$$,esc,icon,modal,closeModal,toast} from './ui.js?v=4';
+import {searchPages,openPDF} from './pdf.js?v=4';
+import {uid, bibliography, normalizeDOI, validDOI} from './model.js?v=4';
+import {readingFields, bindReading, readReading, firstReadingPage} from './reading.js?v=4';
+import {review} from './metadata.js?v=4';
 const blank=(ico,title,msg)=>'<div class="empty">'+icon(ico,30)+'<strong>'+title+'</strong>'+msg+'</div>';
 function sourceURL(d) {
   const url = webURL(d.details?.url);
@@ -19,17 +19,29 @@ const edition=d=>[d.details?.version,d.meta.year].filter(Boolean).join(' · ');
 export class Library {
   constructor(get,assets,onChange,cite,upload,actions) {
     this.get=get;this.assets=assets;this.onChange=onChange;this.cite=cite;this.upload=upload;this.actions=actions;
-    this.body=$('#libraryBody');this.ticket=0;
+    this.body=$('#libraryBody');this.ticket=0;this.query='';this.resultsOpen=false;
+    const field=$('#query');
+    field.oninput=()=>{
+      this.query=field.value;this.resultsOpen=!!this.query.trim();this.limit=25;this.results();
+    };
+    field.onfocus=()=>{if(this.query.trim()){this.resultsOpen=true;this.results();}};
+    field.onkeydown=e=>{if(e.key==='Escape'){field.value='';field.oninput();field.focus();}};
+    this.sizeObserver=new ResizeObserver(entries=>{
+      const width=entries[0].contentRect.width;
+      if(width<=0 || !this.view || width===this.viewerWidth)return;
+      this.viewerWidth=width;
+      this.draw(this.view,this.assets().get(this.view.paperId));
+    });
     $$('.tabs [data-tab]').forEach(b=>b.onclick=()=>{this.switch(b.dataset.tab);});
     this.body.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();this.body.classList.add('dragging');}});
     this.body.addEventListener('dragleave',()=>this.body.classList.remove('dragging'));
     this.body.addEventListener('drop',e=>{e.preventDefault();this.body.classList.remove('dragging');if(e.dataTransfer.files.length)upload([...e.dataTransfer.files]);});
   }
   reset() {
-    this.release();this.view=null;this.tab='library';this.query='';this.limit=25;this.progress='';this.render();
+    this.release();this.view=null;this.tab='library';this.query='';this.resultsOpen=false;this.limit=25;this.progress='';this.render();
   }
-  release() {this.cleanLayer?.();this.cleanLayer=null;this.ticket++;this.task?.cancel();this.task=null;const old=this.pdfPromise;this.pdfPromise=null;this.pdfId=null;old?.then(d=>d.destroy()).catch(()=>{});}
-  switch(tab){this.release();this.tab=tab;this.view=null;this.render();if(tab==='search')$('#query')?.focus();}
+  release() {this.sizeObserver.disconnect();this.cleanLayer?.();this.cleanLayer=null;this.ticket++;this.task?.cancel();this.task=null;const old=this.pdfPromise;this.pdfPromise=null;this.pdfId=null;old?.then(d=>d.destroy()).catch(()=>{});}
+  switch(tab){this.release();this.tab=tab;this.resultsOpen=false;this.query='';this.view=null;this.render();}
   paper(id){return this.get().papers.find(d=>d.id===id);}
   open(paperId,page=1,origin=null) {
     const paper=this.paper(paperId);
@@ -38,21 +50,23 @@ export class Library {
     const last=this.assets().get(paperId)?.pages.length || 0;
     if(!Number.isInteger(page) || page<1 || page>last){toast('연결된 PDF 쪽을 확인하세요.',true);return;}
     if(this.pdfId!==paperId)this.release();
+    this.resultsOpen=false;
     this.view={paperId,page,origin,zoom:this.view?.zoom||1};this.render();
   }
   recordPosition(){try{sessionStorage.setItem('soyeon-view-'+this.get().id,JSON.stringify(this.view ? {paperId:this.view.paperId,page:this.view.page}:null));}catch{}}
   render() {
     this.recordPosition();
     $$('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(!this.view && b.dataset.tab===this.tab)));
-    this.search();
+    $('#query').value=this.query;this.results();
+    this.body.dataset.reader=String(!!this.view);
     if(this.view){this.viewer();return;}
-    if(this.tab==='library')this.list();else if(this.tab==='search')this.search();else this.notes();
+    if(this.tab==='notes')this.notes();else this.list();
   }
   list() {
     const p=this.get(), progress=this.progress?'<p class="busy" role="status">'+esc(this.progress)+'</p>':'';
     if(!p.papers.length){this.body.innerHTML=progress+'<button class="drop" id="dropzone"><span class="head-icon">'+icon('library',24)+'</span><strong>첫 문헌 가져오기</strong><small>DOI·공식 링크·BibTeX를 붙여넣거나 PDF를 선택하세요</small></button>';
       $('#dropzone').onclick=()=>$('#importPapers').click();return;}
-    this.body.innerHTML=progress+'<div class="result-count">프로젝트 자료 '+p.papers.length+'건</div><div class="scroll-results">'+p.papers.map(d=>this.paperCard(d)).join('')+'</div>';
+    this.body.innerHTML=progress+'<div class="scroll-results">'+p.papers.map(d=>this.paperCard(d)).join('')+'</div>';
     for(const card of $$('.doc-card',this.body)){
       const d=this.paper(card.dataset.paper);
       $('.doc-title',card).onclick=()=>this.open(d.id);
@@ -146,21 +160,33 @@ export class Library {
       event.preventDefault();persist(readReading(form));closeModal();this.render();toast('이 문헌의 활용 메모를 저장했습니다.');
     };
   }
-  search() {
-    $('#searchArea').innerHTML='<label class="searchbox">'+icon('search')+'<input id="query" type="search" aria-label="프로젝트 원문 검색" placeholder="원문에서 단어나 구절 검색" value="'+esc(this.query)+'"></label><div id="results"></div>';
-    $('#query').oninput=e=>{this.query=e.target.value;this.limit=25;this.results();};this.results();
-  }
   results(){
     const el=$('#results'),p=this.get(),q=this.query.trim();
+    const showing=!!(q && this.resultsOpen);
+    el.hidden=!showing;this.body.hidden=showing;$('.tabs').hidden=showing;
+    if(!showing){el.replaceChildren();return;}
     const hits=searchPages(p.papers,this.assets(),q);
     const scans=p.papers.flatMap(d=>(this.assets().get(d.id)?.pages||[]).flatMap((pg,i)=>pg.blocks.join('').trim().length<45?[{d,i}]:[]));
-    el.innerHTML=(q?'<div class="result-count">이 프로젝트에서 찾은 구절 '+hits.length+'개</div>':'')+(hits.length?'<div class="scroll-results">'+hits.slice(0,this.limit).map((h,i)=>this.card(h,i,false)).join('')+'</div>':blank('search',q?'일치하는 구절이 없습니다':'원문 구절 검색',q?'다른 단어나 짧은 구절로 찾아보세요.':'현재 프로젝트에 넣은 PDF의 본문을 검색합니다.'))+(hits.length>this.limit?'<button id="more" class="outline">다음 결과 보기</button>':'')+(scans.length?'<details><summary class="warn">원문 확인 필요 · 검색이 어려운 '+scans.length+'쪽</summary>'+scans.map(({d,i},j)=>'<button class="textbtn" data-scan="'+j+'">'+esc(title(d))+' · PDF '+(i+1)+'쪽</button>').join('')+'</details>':'');
-    this.bindCards(el,hits,false);if($('#more'))$('#more').onclick=()=>{this.limit+=25;this.results();};
+    el.innerHTML='<p class="result-count" role="status">검색 결과 '+hits.length+'건</p>'+
+      (hits.length?'<div class="scroll-results">'+hits.slice(0,this.limit).map((h,i)=>this.card(h,i,false)).join('')+'</div>':blank('search','일치하는 구절이 없습니다','같은 쪽에서 찾을 단어를 공백으로 나눠 입력하세요.'))+
+      (hits.length>this.limit?'<button id="more" class="outline">다음 결과 보기</button>':'')+
+      (scans.length?'<details><summary>원문 확인 필요 · 검색이 어려운 '+scans.length+'쪽</summary>'+scans.map(({d,i},j)=>'<button class="textbtn" data-scan="'+j+'">'+esc(title(d))+' · PDF '+(i+1)+'쪽</button>').join('')+'</details>':'');
+    this.bindCards(el,hits,false);
+    if($('#more',el))$('#more',el).onclick=()=>{this.limit+=25;this.results();};
     $$('[data-scan]',el).forEach(b=>b.onclick=()=>{const {d,i}=scans[b.dataset.scan];this.open(d.id,i+1);});
   }
   card(h,i,saved){
     const d=this.paper(h.paperId);
-    return '<article class="evidence" data-index="'+i+'"><button class="evidence-link">'+esc(h.quote||h.memo||h.claim||'원문 메모')+'</button><p class="source">'+esc(title(d))+(edition(d)?' · '+esc(edition(d)):'')+' · '+sourceAt(h)+(h.label?' · '+esc(h.label):'')+'</p>'+(h.review?'<span class="badge-warn">원문 확인 필요</span>':'')+(saved&&h.memo&&h.quote?'<p class="note-text"><b>내가 이해한 내용</b> · '+esc(h.memo)+'</p>':'')+(saved&&h.claim?'<p class="note-text"><b>원고에 쓸 주장</b> · '+esc(h.claim)+'</p>':'')+'<div class="btnrow"><button class="textbtn save-note">'+icon(saved?'pen':'note',15)+(saved?'메모 편집':'근거 저장')+'</button>'+(saved?'<button class="soft insert">'+icon('quote',15)+'인용 삽입</button>':'')+'</div></article>';
+    const additional=h.additional || [];
+    const label=additional.length?'<p class="match-location">같은 쪽의 서로 다른 구절</p>':'';
+    const keywords=this.query.trim().split(/\s+/).filter(Boolean);
+    const highlight=text=>{
+      if(saved || !keywords.length)return esc(text);
+      const escaped=keywords.map(word=>word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+      return text.split(new RegExp('('+escaped.join('|')+')','ig')).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('');
+    };
+    return '<article class="evidence" data-index="'+i+'">'+label+'<button class="evidence-link">'+highlight(h.quote||h.memo||h.claim||'원문 메모')+
+      additional.map(q=>'<span class="extra-excerpt">'+highlight(q)+'</span>').join('')+'</button><p class="source">'+esc(title(d))+(edition(d)?' · '+esc(edition(d)):'')+' · '+sourceAt(h)+(h.label?' · '+esc(h.label):'')+'</p>'+(h.review?'<span class="badge-warn">원문 확인 필요</span>':'')+(saved&&h.memo&&h.quote?'<p class="note-text"><b>내가 이해한 내용</b> · '+esc(h.memo)+'</p>':'')+(saved&&h.claim?'<p class="note-text"><b>원고에 쓸 주장</b> · '+esc(h.claim)+'</p>':'')+'<div class="btnrow"><button class="textbtn save-note">'+icon(saved?'pen':'note',15)+(saved?'메모 편집':'근거 저장')+'</button>'+(saved?'<button class="soft insert">'+icon('quote',15)+'인용 삽입</button>':'')+'</div></article>';
   }
   bindCards(el,rows,saved) {
     $$('.evidence',el).forEach(card=>{const n=rows[Number(card.dataset.index)];
@@ -198,6 +224,7 @@ export class Library {
     if(needsPage)$('#locateNote',box).onclick=()=>{closeModal();this.open(paperId,1,origin);};
   }
   viewer() {
+    this.sizeObserver.disconnect();this.cleanLayer?.();this.cleanLayer=null;
     const v=this.view,d=this.paper(v.paperId),a=this.assets().get(v.paperId);
     const pg=a.pages[v.page-1], origin=v.origin, slice=origin && origin.page===v.page ? origin:null;
     this.body.innerHTML='<div class="viewer-head"><button class="outline" id="backView" aria-label="자료 보기로 돌아가기">'+icon('left',14)+'</button><strong>'+esc(title(d))+'</strong></div><div class="viewer-tools"><div class="pager"><button class="minimal" id="prev" aria-label="이전 쪽" '+(v.page===1?'disabled':'')+'>'+icon('left',15)+'</button><input type="number" min="1" max="'+a.pages.length+'" id="pageInput" aria-label="PDF 쪽" value="'+v.page+'"> / '+a.pages.length+'쪽<button class="minimal" id="next" aria-label="다음 쪽" '+(v.page===a.pages.length?'disabled':'')+'>'+icon('right',15)+'</button></div><div class="btnrow"><button id="zoom" class="textbtn zoom">'+(v.zoom===1?'확대':'쪽 너비')+'</button><button id="manualNote" class="soft">'+icon('note',15)+'근거 저장</button></div></div>'+(pg.review?'<p class="notice">원문 확인 필요 · 텍스트나 표의 수치·단위를 PDF에서 대조하세요.</p>':'')+(slice?'<blockquote class="viewer-quote">'+esc(slice.quote||slice.memo)+'</blockquote>':'')+'<div class="selection-actions" hidden id="selectionActions"><button class="soft" id="saveSelection">선택 구절 저장</button><button class="primary" id="citeSelection">저장하고 인용</button></div><div class="canvas-wrap"><div class="pdf-page-surface"><canvas id="pdfCanvas" aria-label="PDF '+v.page+'쪽"></canvas><div id="pdfText"></div></div><span class="small" id="renderStatus">PDF를 여는 중…</span></div>';
@@ -217,16 +244,16 @@ export class Library {
     $('#prev').onclick=()=>change(v.page-1);$('#next').onclick=()=>change(v.page+1);$('#pageInput').onchange=e=>change(Number(e.target.value));
     $('#zoom').onclick=()=>{v.zoom=v.zoom===1?1.65:1;this.render();};
     $('#manualNote').onclick=()=>this.noteForm(slice||{paperId:d.id,page:v.page,quote:''},!!slice?.id);
-    this.draw(v,a);
+    this.viewerWidth=0;this.sizeObserver.observe($('.canvas-wrap',this.body));
   }
   async draw(v,a) {
-    const id=++this.ticket;this.task?.cancel();
+    const id=++this.ticket;this.task?.cancel();this.cleanLayer?.();this.cleanLayer=null;
     const canvas=$('#pdfCanvas'), surface=canvas.parentNode, wrap=surface.parentNode,host=$('#pdfText');
     try {
       if(!this.pdfPromise || this.pdfId!==v.paperId) {this.pdfId=v.paperId;this.pdfPromise=a.blob.arrayBuffer().then(b=>openPDF(new Uint8Array(b)));}
       const doc=await this.pdfPromise;if(id!==this.ticket)return;
       const pg=await doc.getPage(v.page);if(id!==this.ticket)return;
-      const width=Math.max(100,(wrap.clientWidth-16)*v.zoom), scale=width/pg.getViewport({scale:1}).width, ratio=Math.min(devicePixelRatio||1,2);
+      const width=Math.max(1,(wrap.clientWidth-14)*v.zoom), scale=width/pg.getViewport({scale:1}).width, ratio=Math.min(devicePixelRatio||1,2);
       const viewport=pg.getViewport({scale:scale*ratio});
       canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);canvas.style.width=width+'px';const css=pg.getViewport({scale});canvas.style.height=css.height+'px';surface.style.width=css.width+'px';surface.style.height=css.height+'px';
       this.task=pg.render({canvas,viewport});await this.task.promise;

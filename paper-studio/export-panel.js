@@ -1,15 +1,17 @@
-import {exportReview} from './export-data.js?v=3';
-import {bibFile,latexFiles} from './latex.js?v=3';
-import {outputs,referenceOutput,styles,copyOutput} from './format.js?v=3';
+import {exportReview} from './export-data.js?v=4';
+import {bibFile,latexFiles} from './latex.js?v=4';
+import {outputs,reference,refLabel,referenceOutput,styles,copyOutput} from './format.js?v=4';
 import {zipSync,strToU8} from './vendor/fflate.js';
-import {$,$$,esc,icon,safeName,download,toast} from './ui.js?v=3';
+import {$,$$,esc,icon,safeName,download,toast} from './ui.js?v=4';
 
 export function renderExports(host,p,activeParagraph,editPaper){
-  host.innerHTML='<p class="small">'+esc(p.name)+' · '+esc(styles[p.style].name)+'</p><div class="export-choices">'+
-    '<button class="primary" data-copy="all">'+icon('copy')+'Word용 본문과 참고문헌 복사</button><button class="outline" id="tex">'+icon('code')+'LaTeX .tex + .bib 내려받기</button></div>'+
-    '<div class="bib-options"><label class="field">참고문헌 범위<select name="exportScope"><option value="cited">본문에 인용한 문헌만</option><option value="all">프로젝트 라이브러리 전체</option></select></label>'+
-    '<div class="btnrow"><button class="outline" data-copy="refs">'+icon('list')+'참고문헌만 복사</button><button class="outline" id="bib">'+icon('download')+'.bib 내보내기</button></div></div>'+
-    '<div data-report aria-live="polite"></div><p class="small">Word에서는 원본 서식 유지로 붙여넣으세요. LaTeX 원고는 XeLaTeX와 BibTeX로 컴파일합니다.</p>';
+  host.innerHTML='<div class="export-layout"><div class="export-actions">'+
+    '<section class="export-card"><h3>본문과 참고문헌</h3>'+
+    '<div class="format-row"><span class="format-icon">'+icon('paper',22)+'</span><div><strong>Word</strong><small>원본 서식으로 붙여넣기</small></div><button class="primary" data-copy="all" aria-label="Word용 본문과 참고문헌 서식 복사">'+icon('copy',15)+'서식 복사</button></div>'+
+    '<div class="format-row"><span class="format-icon">'+icon('code',22)+'</span><div><strong>LaTeX</strong><small>manuscript.tex · references.bib</small></div><button class="outline" id="tex">'+icon('download',15)+'ZIP 받기</button></div></section>'+
+    '<section class="export-card"><h3>참고문헌만</h3><label class="field">내보낼 범위<select name="exportScope"><option value="cited">본문에 인용한 문헌만</option><option value="all">프로젝트 라이브러리 전체</option></select></label>'+
+    '<div class="btnrow"><button class="outline" data-copy="refs">'+icon('copy',15)+'참고문헌만 복사</button><button class="outline" id="bib">'+icon('download',15)+'.bib 받기</button></div></section></div>'+
+    '<section class="export-card export-preview"><div class="ref-head"><h3>참고문헌 미리보기</h3><span class="tag">'+esc(styles[p.style].name)+'</span></div><div data-report aria-live="polite"></div><ol class="refs-list" data-ref-preview></ol></section></div>';
   const scope=$('[name=exportScope]',host),report=$('[data-report]',host);
   function refresh(){
     const info=exportReview(p,scope.value);
@@ -17,6 +19,9 @@ export function renderExports(host,p,activeParagraph,editPaper){
     report.innerHTML='<p class="small">'+(scope.value==='all'?'전체 라이브러리':'본문 첫 인용 순서')+' · '+info.entries.length+'건</p>'+
       (info.broken.length?'<p class="notice">인용 연결이 끊겼습니다. '+info.broken.map(e=>'문단 '+(e.paragraphIndex+1)+' · '+esc(e.reason)).join(', ')+'. 해당 인용을 고친 뒤 내보내세요.</p>':'')+
       (partial?'<details class="notice"><summary>서지정보 확인 필요 · '+info.partial.length+'건</summary>'+partial+'</details>':'');
+    const preview=$('[data-ref-preview]',host);
+    preview.innerHTML=info.entries.map((d,i)=>'<li><span class="ref-num">'+refLabel(p,i+1)+'</span><span>'+reference(p,d,true)+'</span></li>').join('');
+    if(!info.entries.length)report.insertAdjacentHTML('beforeend','<p class="reference-empty">선택한 범위에 문헌이 없습니다.</p>');
     $$('[data-review-id]',report).forEach(b=>b.onclick=()=>editPaper(p.papers.find(d=>d.id===b.dataset.reviewId)));
     $('[data-copy=all]',host).disabled=!!info.broken.length;
     $('#tex',host).disabled=!!info.broken.length;

@@ -1,5 +1,5 @@
 import {zipSync,unzipSync,strToU8,strFromU8} from './vendor/fflate.js';
-import {fields, uid, runText, resolvesTo} from './model.js?v=3';
+import {fields, uid, runText, resolvesTo} from './model.js?v=4';
 const manifest = 'project.json';
 const isText = v => typeof v === 'string';
 const idOK = v => isText(v) && /^[\w-]{1,100}$/.test(v);

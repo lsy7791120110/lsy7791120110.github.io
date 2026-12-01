@@ -1,4 +1,4 @@
-import {uid,paragraph} from './model.js?v=3';
+import {uid,paragraph} from './model.js?v=4';
 export const fieldNames={regulatory:'규제과학',ai:'AI 신약개발',general:'일반·미정'};
 export const stages={evidence:'자료',draft:'집필',review:'내보내기'};
 export const prompts=[

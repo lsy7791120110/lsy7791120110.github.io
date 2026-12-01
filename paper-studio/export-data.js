@@ -1,5 +1,5 @@
-import {bibliography, runText} from './model.js?v=3';
-import {metadataGaps} from './templates.js?v=3';
+import {bibliography, runText} from './model.js?v=4';
+import {metadataGaps} from './templates.js?v=4';
 
 function citationIssue(run, papers, notes) {
   if (!run || typeof run !== 'object') return '문헌 연결 정보 없음';

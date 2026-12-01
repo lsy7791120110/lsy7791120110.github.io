@@ -1,5 +1,5 @@
 import * as pdfjs from './vendor/pdf.min.mjs';
-import {fields,normalizeDOI,validDOI} from './model.js?v=3';
+import {fields,normalizeDOI,validDOI} from './model.js?v=4';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const asset = p => new URL('./vendor/'+p+'/', import.meta.url).href;
 export const openPDF = data => pdfjs.getDocument({data,cMapUrl:asset('cmaps'),cMapPacked:true,standardFontDataUrl:asset('standard_fonts'),wasmUrl:asset('wasm'),iccUrl:asset('iccs'),isEvalSupported:false,useSystemFonts:true,enableXfa:false}).promise;
@@ -77,35 +77,56 @@ export async function inspectPDF(bytes,filename,tick) {
   } finally { await pdf.destroy(); }
 }
 const fold = s=>s.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ').trim();
+// Each excerpt is a continuous span from one original block. Never concatenate
+// different PDF paragraphs into a quotation that was not in the source.
+function excerpt(block, token) {
+  const folded=fold(block);
+  const pos=folded.indexOf(token);
+  let start=Math.max(0,pos-60), end=Math.min(block.length,pos+token.length+96);
+  if(start){
+    const space=block.lastIndexOf(' ',start);
+    if(space>=0 && start-space<30)start=space+1;
+  }
+  if(end<block.length){
+    const space=block.indexOf(' ',end);
+    if(space>=0 && space-end<30)end=space;
+  }
+  const before=block.slice(start,pos).match(/.*[.!?]\s+/);
+  const after=block.slice(pos+token.length,end).match(/[.!?](?=\s|$)/);
+  if(before)start+=before[0].length;
+  if(after)end=pos+token.length+after.index+1;
+  const selected=block.slice(start,end).trim();
+  // Unicode folding (e.g. ligatures) can change offsets. Preserve the literal
+  // source block if the estimated window missed its actual matching text.
+  return fold(selected).includes(token) ? selected : block;
+}
+
+function pageExcerpts(blocks, tokens, phrase) {
+  const excerpts=[];
+  for(const token of tokens){
+    if(excerpts.some(text=>fold(text).includes(token)))continue;
+    const block=blocks.find(b=>b.folded.includes(token));
+    excerpts.push(excerpt(block.text,block.folded.includes(phrase)?phrase:token));
+  }
+  return excerpts;
+}
+
 export function searchPages(papers,assets,query) {
-  const q=fold(query); if(!q) return [];
-  const tokens=q.split(' '), out=[];
-  for (const paper of papers) {
+  const phrase=fold(query);if(!phrase)return [];
+  const tokens=[...new Set(phrase.split(' '))],results=[];
+  for(const paper of papers){
     const pages=assets.get(paper.id)?.pages || [];
-    pages.forEach((page,index)=>{
-      for(const block of page.blocks) {
-        const b=fold(block);
-        if(!tokens.every(t=>b.includes(t))) continue;
-        const pos=b.indexOf(q), middle=pos>=0 ? pos : b.indexOf(tokens[0]);
-        let start=Math.max(0,middle-100), end=Math.min(block.length,middle+Math.max(q.length,48)+120);
-        // Prefer sentence boundaries around the matched phrase.
-        const stop=block.slice(start,middle).match(/.*[.!?]\s+/);
-        if(stop) start+=stop[0].length;
-        const tail=block.slice(middle+q.length,end).match(/[.!?](?=\s|$)/);
-        if(tail) end=middle+q.length+tail.index+1;
-        if(!stop && start>0) {
-          const boundary=block.lastIndexOf(' ',start);
-          if(boundary>=0 && start-boundary<35)start=boundary+1;
-        }
-        if(!tail && end<block.length) {
-          const boundary=block.indexOf(' ',end);
-          if(boundary>=0 && boundary-end<35)end=boundary;
-        }
-        const quote=block.slice(start,end).trim();
-        if(!tokens.every(t=>fold(quote).includes(t)))continue;
-        out.push({paperId:paper.id,page:index+1,quote,review:page.review,score:pos>=0 ? 2 : 1});
-      }
+    pages.forEach((page,i)=>{
+      const blocks=page.blocks.map(text=>({text,folded:fold(text)}));
+      if(!tokens.every(token=>blocks.some(block=>block.folded.includes(token))))return;
+      const local=blocks.filter(b=>tokens.every(token=>b.folded.includes(token)));
+      const add=(source,score)=>{
+        const [quote,...additional]=pageExcerpts(source,tokens,phrase);
+        results.push({paperId:paper.id,page:i+1,quote,additional,review:page.review,score});
+      };
+      if(local.length)for(const block of local)add([block],block.folded.includes(phrase)?3:2);
+      else add(blocks,1);
     });
   }
-  return out.sort((a,b)=>b.score-a.score);
+  return results.sort((a,b)=>b.score-a.score);
 }

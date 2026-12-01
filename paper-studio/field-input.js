@@ -1,5 +1,5 @@
-import {escapeHTML} from './format.js?v=3';
-import {fieldNames} from './project.js?v=3';
+import {escapeHTML} from './format.js?v=4';
+import {fieldNames} from './project.js?v=4';
 
 const templateOf = value => Object.hasOwn(fieldNames, value) ? value : 'general';
 const labelOf = project => typeof project.fieldLabel === 'string' ? project.fieldLabel.trim() : '';

@@ -1,7 +1,7 @@
-import {lookupDOI} from './crossref.js?v=3';
-import {fieldDetails,readFieldDetails,metadataGaps} from './templates.js?v=3';
-import {clean, fields, normalizeDOI, validDOI} from './model.js?v=3';
-import {modal, closeModal, $, esc} from './ui.js?v=3';
+import {lookupDOI} from './crossref.js?v=4';
+import {fieldDetails,readFieldDetails,metadataGaps} from './templates.js?v=4';
+import {clean, fields, normalizeDOI, validDOI} from './model.js?v=4';
+import {modal, closeModal, $, esc} from './ui.js?v=4';
 export const fieldNames={title:'논문 제목',authors:'저자 · 게재 순서',journal:'저널 정식명',shortJournal:'확인된 저널 약칭',year:'발행 연도',volume:'권',issue:'호',pages:'페이지 범위',articleNumber:'논문 번호',doi:'DOI'};
 export function missing(m) {
   return ['title','authors','journal','year','volume','issue',...(!m.articleNumber?['pages']:[]),'doi'].filter(k=>!m[k]).map(k=>k==='pages'?'페이지 또는 논문 번호':fieldNames[k]);

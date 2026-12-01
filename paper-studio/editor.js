@@ -1,7 +1,7 @@
-import {ensureSection,orderParagraphs} from './project.js?v=3';
-import {paragraph,combine,bibliography,plain,citationKey,runText} from './model.js?v=3';
-import {inlineHTML} from './format.js?v=3';
-import {$,$$,esc,icon,toast} from './ui.js?v=3';
+import {ensureSection,orderParagraphs} from './project.js?v=4';
+import {paragraph,combine,bibliography,plain,citationKey,runText} from './model.js?v=4';
+import {inlineHTML} from './format.js?v=4';
+import {$,$$,esc,icon,toast} from './ui.js?v=4';
 
 const tokenType='application/x-soyeon-citations';
 const roles={body:'본문',heading:'소제목',figure:'그림 캡션',table:'표 캡션'};
@@ -149,11 +149,11 @@ export class Editor {
   }
   installTools() {
     const bar=document.createElement('div');bar.className='draft-format';
-    bar.innerHTML='<label>문단 형식 <select id="paragraphRole">'+Object.entries(roles).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label>'+
+    bar.innerHTML='<label><span class="format-label">문단 형식</span><select id="paragraphRole" aria-label="문단 형식">'+Object.entries(roles).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label>'+
       '<div role="group" aria-label="선택한 글자 서식"><button type="button" data-script="sup" aria-label="위첨자" title="선택한 글자를 위첨자로">x<sup>2</sup></button>'+
       '<button type="button" data-script="sub" aria-label="아래첨자" title="선택한 글자를 아래첨자로">x<sub>2</sub></button>'+
       '<button type="button" data-script="plain" aria-label="첨자 해제" title="선택한 글자의 첨자 해제">첨자 해제</button></div>';
-    $('.toolbar').before(bar);
+    $('.toolbar').prepend(bar);
     this.roleSelect=$('#paragraphRole',bar);
     this.roleSelect.onchange=()=>{
       const para=this.model();if(!para)return;
