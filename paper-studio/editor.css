@@ -4,7 +4,7 @@
 .section-tools .textbtn { padding: 2px 3px; font-size: .8125rem; }
 #sectionQuestion { margin: 3px 0 0; font-size: .85rem; color: var(--muted); }
 .toolbar, .draft-format, .draft-format label, .draft-format [role="group"], .editor-foot, .para-top, .para-actions, .export-bar { display: flex; align-items: center; }
-.toolbar { justify-content: space-between; flex-wrap: wrap; gap: 3px 6px; padding: 6px 18px; border-block: 1px solid var(--line); background: var(--base); }
+.toolbar { justify-content: space-between; flex-wrap: wrap; gap: 3px 6px; padding: 6px 18px; border-block: 1px solid var(--line); background: var(--lilac-surface); }
 .draft-format { gap: 8px; }
 .draft-format label { gap: 5px; color: var(--muted); font-size: .8125rem; }
 .draft-format select { width: auto; padding: 3px 24px 3px 7px; font-size: .8125rem; }
@@ -21,7 +21,7 @@
 .para-actions select { width: auto; max-width: 6rem; border-color: transparent; padding: 2px 19px 2px 4px; font-size: .75rem; color: var(--muted); }
 .para-actions button { min-height: 23px; min-width: 23px; padding: 2px; color: var(--muted); }
 .para-actions svg { width: 13px; height: 13px; }
-.edit { min-height: 54px; margin-top: 4px; color: var(--ink); font: 500 1.035rem/1.9 var(--ui-font); white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; cursor: text; }
+.edit { min-height: 54px; margin-top: 4px; color: var(--ink); font: 400 1.035rem/1.9 var(--ui-font); white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; cursor: text; }
 .para:focus-within { border-left-color: var(--accent); }
 .edit:focus-visible { outline: none; }
 .edit:empty:before { content: attr(data-placeholder); color: var(--faint); pointer-events: none; }

@@ -53,7 +53,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.pdf-text-layer ::selection { color: transparent; background-color: var(--soft); }
+.pdf-text-layer ::selection { color: transparent; background-color: var(--accent-fill); }
 .pdf-text-layer br::selection { background-color: transparent; }
 .pdf-text-layer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pdf-text-layer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }

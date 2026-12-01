@@ -15,10 +15,6 @@ import {Library} from './library.js?v=4';
 import {review} from './metadata.js?v=4';
 import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=4';
 
-const platform=navigator.userAgentData?.platform || navigator.platform || '';
-if(/Win/i.test(platform))document.documentElement.dataset.platform='windows';
-else if(/Mac|iPhone|iPad|iPod/i.test(platform))document.documentElement.dataset.platform='apple';
-
 let current, assets=new Map(), pending=new Map(), generation=0, saved=0, saving=null, storageError=null, busy=false, opening=false;
 const editor=new Editor(()=>current,changed,showCitation);
 const lib=new Library(()=>current,()=>assets,changed,insertNote,openImport,{citePaper,attachPDF});

@@ -1,15 +1,4 @@
-/* KoPubWorld is used only when installed on the device. The bundled Noto Sans KR
-   Hangul subset is licensed under SIL OFL 1.1 (vendor/NotoSansKR-OFL.txt). */
-@font-face {
-  font-family: "KoPubWorld Local";
-  src: local("KoPubWorldDotumMedium"), local("KoPubWorldDotum Medium"), local("KoPubWorld돋움체 Medium");
-  font-weight: 100 599;
-}
-@font-face {
-  font-family: "KoPubWorld Local";
-  src: local("KoPubWorldDotumBold"), local("KoPubWorldDotum Bold"), local("KoPubWorld돋움체 Bold");
-  font-weight: 600 900;
-}
+/* Korean fallback for devices without an installed Korean sans-serif (SIL OFL 1.1). */
 @font-face {
   font-family: "Studio Noto";
   src: url("./vendor/NotoSansKR-Hangul.woff2") format("woff2");
@@ -17,31 +6,37 @@
   font-display: swap;
 }
 :root {
-  --base: #F5F7FB;
+  --base: #F5F3FA;
   --paper: #FFFFFF;
-  --ink: #17243C;
-  --line: #DCE4EF;
-  --accent: #2457C5;
-  --accent-muted: #244A99;
-  --soft: #EAF2FF;
-  --muted: #4D6079;
-  --faint: #5C6D85;
+  --ink: #292537;
+  --line: #E1DAEB;
+  --line-strong: #BBAED0;
+  --accent: #533F80;
+  --soft: #EEE6FB;
+  --accent-fill: #E5D8F9;
+  --accent-border: #D5C4EB;
+  --accent-hover: #DAC9F4;
+  --lilac-surface: #F6F0FD;
+  --blue-surface: #EDF2FC;
+  --blue-fill: #E0E9F9;
+  --blue-border: #D5E0F2;
+  --blue-ink: #41547A;
+  --muted: #59546B;
+  --faint: #655F76;
   --danger: #A0263B;
   --danger-soft: #FFF3F5;
-  --platform-font: "Noto Sans KR";
-  --ui-font: "KoPubWorld Local", var(--platform-font), "Studio Noto", "Noto Sans CJK KR", sans-serif;
+  --shadow: rgb(53 38 79 / .06);
+  --ui-font: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", "Studio Noto", sans-serif;
   font-family: var(--ui-font);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--ink);
   background: var(--base);
   color-scheme: light;
 }
-:root[data-platform="windows"] { --platform-font: "Malgun Gothic", "맑은 고딕"; }
-:root[data-platform="apple"] { --platform-font: "Apple SD Gothic Neo"; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
-::selection { color: var(--ink); background: var(--soft); }
+::selection { color: var(--ink); background: var(--accent-fill); }
 h1, h2, h3, h4, strong, b { font-weight: 700; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.35; letter-spacing: -.035em; }
 button, input, textarea, select, dialog { font: inherit; color: inherit; }
@@ -49,16 +44,16 @@ button, summary { -webkit-tap-highlight-color: transparent; }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
   min-height: 32px; padding: .4rem .7rem; background: transparent;
-  border: 1px solid transparent; border-radius: 6px;
+  border: 1px solid transparent; border-radius: 8px;
   font-size: .875rem; font-weight: 500; line-height: 1.45; cursor: pointer;
 }
 button:hover, summary:hover { background-color: var(--base); }
 button:disabled { opacity: .5; cursor: default; }
 :where(button, input, textarea, select, summary, a, [contenteditable]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.primary { background: var(--accent); color: white; border-color: var(--accent); font-weight: 700; }
-button.primary:hover { background: #1F49A4; }
+button.primary { background: var(--accent-fill); color: var(--accent); border-color: var(--accent-border); font-weight: 700; }
+button.primary:hover { background: var(--accent-hover); border-color: var(--line-strong); }
 .outline { background: var(--paper); border-color: var(--line); }
-.outline:hover { border-color: #9BADC4; }
+.outline:hover { border-color: var(--line-strong); }
 .soft { background: var(--soft); color: var(--accent); }
 .textbtn, .minimal { color: var(--muted); }
 .minimal { min-width: 30px; padding: .3rem; }
@@ -73,7 +68,7 @@ input, select, textarea {
 }
 ::placeholder { color: var(--faint); opacity: 1; }
 textarea { resize: vertical; }
-select { appearance: none; padding-right: 1.9rem; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%234D6079' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right .5rem center / 14px no-repeat; }
+select { appearance: none; padding-right: 1.9rem; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%2359546B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right .5rem center / 14px no-repeat; }
 input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; flex: 0 0 auto; accent-color: var(--accent); }
 details > summary { cursor: pointer; color: var(--muted); font-size: .875rem; }
 a { color: var(--accent); text-underline-offset: 3px; }
@@ -81,9 +76,9 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .field input, .field textarea, .field select { display: block; margin-top: 5px; }
 .field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px; }
 .check-label { display: flex; align-items: center; gap: 7px; font-size: .875rem; }
-dialog { padding: 0; width: min(580px, calc(100% - 24px)); max-height: 88dvh; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px #17243c16; }
-dialog::backdrop { background: rgb(23 36 60 / .36); }
-.dialog-head { position: sticky; top: 0; z-index: 2; justify-content: space-between; padding: 15px 22px; border-bottom: 1px solid var(--line); background: white; }
+dialog { padding: 0; width: min(580px, calc(100% - 24px)); max-height: 88dvh; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 32px var(--shadow); }
+dialog::backdrop { background: rgb(41 37 55 / .32); }
+.dialog-head { position: sticky; top: 0; z-index: 2; justify-content: space-between; padding: 15px 22px; border-bottom: 1px solid var(--line); background: var(--lilac-surface); }
 .dialog-head h2 { font-size: 1.18rem; }
 #modalBody { padding: 18px 22px 24px; }
 #modalBody > :first-child, .raw-title:first-child { margin-top: 0; }
