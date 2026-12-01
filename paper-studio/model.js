@@ -39,7 +39,16 @@ export function bibliography(p) {
 }
 const digits = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 export const superscript = n => String(n).split('').map(d=>digits[Number(d)]).join('');
-export const plain = (runs, numbers) => runs.map(r=>typeof r === 'string' ? r : superscript(numbers.get(r.cite))).join('');
+export function inlineCitations(runs,numbers,text,group) {
+  const out=[], adjacent=new Set();
+  const flush=()=>{if(adjacent.size){out.push(group([...adjacent]));adjacent.clear();}};
+  for(const r of runs) {
+    if(typeof r==='string'){if(r){flush();out.push(text(r));}}
+    else adjacent.add(numbers.get(r.cite));
+  }
+  flush();return out.join('');
+}
+export const plain = (runs,numbers)=>inlineCitations(runs,numbers,t=>t,group=>group.map(superscript).join(','));
 export function combine(runs) {
   const out = [];
   for (const r of runs) {

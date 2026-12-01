@@ -93,7 +93,16 @@ export function searchPages(papers,assets,query) {
         if(stop) start+=stop[0].length;
         const tail=block.slice(middle+q.length,end).match(/[.!?](?=\s|$)/);
         if(tail) end=middle+q.length+tail.index+1;
+        if(!stop && start>0) {
+          const boundary=block.lastIndexOf(' ',start);
+          if(boundary>=0 && start-boundary<35)start=boundary+1;
+        }
+        if(!tail && end<block.length) {
+          const boundary=block.indexOf(' ',end);
+          if(boundary>=0 && boundary-end<35)end=boundary;
+        }
         const quote=block.slice(start,end).trim();
+        if(!tokens.every(t=>fold(quote).includes(t)))continue;
         out.push({paperId:paper.id,page:index+1,quote,review:page.review,score:pos>=0 ? 2 : 1});
       }
     });

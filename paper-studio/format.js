@@ -1,4 +1,4 @@
-import {authorInitials,bibliography,plain} from './model.js';
+import {authorInitials,bibliography,plain,inlineCitations} from './model.js';
 export const escapeHTML = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function acs(meta,rich) {
   const str = rich ? escapeHTML : String;
@@ -17,7 +17,7 @@ export function outputs(p,mode,active) {
   const {entries,numbers}=bibliography(p);
   const paras=mode==='para' ? p.paragraphs.filter(x=>x.id===active) : mode==='refs' ? [] : p.paragraphs;
   const texts=paras.map(x=>plain(x.runs,numbers));
-  const html=paras.map(x=>'<p>'+x.runs.map(r=>typeof r==='string'?escapeHTML(r).replace(/\n/g,'<br>'):'<sup>'+numbers.get(r.cite)+'</sup>').join('')+'</p>');
+  const html=paras.map(x=>'<p>'+inlineCitations(x.runs,numbers,t=>escapeHTML(t).replace(/\n/g,'<br>'),ns=>'<sup>'+ns.join(',')+'</sup>')+'</p>');
   if(mode!=='para' && entries.length) {
     if(mode!=='refs') { texts.push('참고문헌'); html.push('<p><strong>참고문헌</strong></p>'); }
     const lines=entries.map((d,i)=>'('+(i+1)+') '+reference(p,d));
