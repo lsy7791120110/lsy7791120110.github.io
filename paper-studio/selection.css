@@ -52,9 +52,9 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.pdf-text-layer ::selection { color: transparent; background-color: rgb(64 151 122 / 36%); }
+.pdf-text-layer ::selection { color: transparent; background-color: rgb(142 116 82 / 36%); }
 .pdf-text-layer br::selection { background-color: transparent; }
-.pdf-text-layer:focus-visible { outline: 2px solid #457e66; outline-offset: -2px; }
+.pdf-text-layer:focus-visible { outline: 2px solid #766f68; outline-offset: -2px; }
 .pdf-text-layer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
 .pdf-text-layer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
 .pdf-text-layer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }

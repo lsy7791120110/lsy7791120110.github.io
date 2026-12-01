@@ -16,7 +16,7 @@ import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from '.
 let current, assets=new Map(), pending=new Map(), generation=0, saved=0, saving=null, storageError=null, busy=false, opening=false;
 const editor=new Editor(()=>current,changed,showCitation);
 const lib=new Library(()=>current,()=>assets,changed,insertNote,importPDFs);
-function status(s,ok=false){const el=$('#saveStatus');el.textContent=s;el.className=ok?'saved':'';}
+function status(s,ok=false){const el=$('#saveStatus');el.textContent=s;el.className=ok?'saved':'';const extra=$('#stageSave');extra.textContent=s;extra.className=el.className;}
 function summaries(){
   const p=current, {entries,numbers}=bibliography(p);
   $('#fieldTag').textContent=fieldNames[p.field];sectionHeader();$('#projectName').textContent=p.name;$('#paperCount').textContent=p.papers.length;$('#noteCount').textContent=p.notes.length;$('#refCount').textContent=entries.length;
@@ -49,12 +49,10 @@ function flush() {
   }).finally(()=>{saving=null;if(!storageError && saved<generation)flush().catch(()=>{});});
   return saving;
 }
-function saveLocal(key,value){try{localStorage.setItem(key,value);}catch{}}
 async function openProject(id){
   const p=await getProject(id);if(!p)throw Error('프로젝트를 찾을 수 없습니다.');
   const arr=await getAssets(id);
   current=prepareProject(p);showScreen(true);stageUI();history.replaceState(null,'','#project='+encodeURIComponent(id));assets=new Map(arr.map(a=>[a.paperId,a]));pending.clear();generation=saved=0;storageError=null;
-  saveLocal('soyeon-current-project',id);
   let position;try{position=JSON.parse(sessionStorage.getItem('soyeon-view-'+id));}catch{}
   editor.render(true);lib.reset();
   if(position && assets.get(position.paperId)?.pages[position.page-1])lib.open(position.paperId,position.page);
@@ -105,7 +103,7 @@ function sectionHeader(){
   $('#activeSection').innerHTML=p.sections.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join('');$('#activeSection').value=p.activeSection;$('#sectionQuestion').textContent=s?.prompt||'';
 }
 function stageUI(){
-  const p=current,stage=p.stage;
+  const p=current,stage=p.stage;$('#stageSave').hidden=['evidence','draft'].includes(stage);
   $('#stages').innerHTML=Object.entries(stages).map(([k,v])=>'<button data-stage="'+k+'" '+(k===stage?'aria-current="step"':'')+'>'+v+'</button>').join('');
   $$('#stages button').forEach(b=>b.onclick=()=>setStage(b.dataset.stage));
   $('#questionPanel').hidden=stage!=='question';$('#workArea').hidden=!['evidence','draft'].includes(stage);$('#checkPanel').hidden=stage!=='review';
@@ -154,7 +152,7 @@ function insertNote(n){
 }
 function chooseCitation(){
   const notes=current.notes;
-  const box=modal('저장한 근거에서 인용','<p class="small">선택한 근거를 현재 문단의 커서 위치에 넣습니다.</p>'+(notes.length?'<div class="options">'+notes.map(n=>'<button data-note="'+esc(n.id)+'"><span>'+esc(n.quote||n.memo)+'<br><small>'+esc(lib.paper(n.paperId).meta.title||lib.paper(n.paperId).filename)+' · PDF '+n.page+'쪽</small></span></button>').join('')+'</div>':'<p class="notice">PDF에서 근거를 먼저 저장하세요.</p>'));
+  const box=modal('저장한 근거에서 인용','<p class="small">선택한 근거를 현재 문단의 커서 위치에 넣습니다.</p>'+(notes.length?'<div class="options">'+notes.map(n=>'<button data-note="'+esc(n.id)+'"><span>'+esc(n.quote||n.memo)+'<br><small>'+esc(lib.paper(n.paperId).meta.title||lib.paper(n.paperId).filename)+' · '+(n.page?'PDF '+n.page+'쪽':'등록한 원문')+'</small></span></button>').join('')+'</div>':'<p class="notice">PDF에서 근거를 먼저 저장하세요.</p>'));
   $$('[data-note]',box).forEach(b=>b.onclick=()=>{closeModal();insertNote(notes.find(n=>n.id===b.dataset.note));});
 }
 function showCitation(id,remove) {

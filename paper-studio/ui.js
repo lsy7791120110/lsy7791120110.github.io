@@ -23,7 +23,7 @@ export const icon = (name,size=18)=>'<svg class="ic" width="'+size+'" height="'+
 export function decorate(root=document) { root.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon,Number(el.dataset.size)||18);}); }
 export const esc=escapeHTML;
 export function toast(msg,error=false) {
-  const el=$('#toast'); clearTimeout(toast.timer); el.textContent=msg; el.className=error?'error':''; el.hidden=false;
+  const el=$('#toast');($('#modal').open?$('#modal'):document.body).append(el);clearTimeout(toast.timer); el.textContent=msg; el.className=error?'error':''; el.hidden=false;
   toast.timer=setTimeout(()=>el.hidden=true,error ? 9500 : 3700);
 }
 export function modal(title,body) {

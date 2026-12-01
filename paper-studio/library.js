@@ -82,7 +82,7 @@ export class Library {
     form.onsubmit=e=>{e.preventDefault();const quote=form.elements.quote.value.trim(),memo=form.elements.memo.value.trim(),label=form.elements.verified.checked?form.elements.label.value.trim():'';
       const claim=form.elements.claim.value.trim(),question=form.elements.question.value.trim(),nature=form.elements.nature.value;
       if(!quote&&!memo&&!claim){$('.warn',form).textContent='확인한 원문 구절이나 메모를 입력하세요.';return;}
-      const note=saved?n:{id:uid(),paperId:n.paperId,page:n.page};Object.assign(note,{quote,memo,label,claim,question,nature,review:!!reviewPage});if(!saved)this.get().notes.push(note);
+      const note=saved?n:{id:uid(),paperId:n.paperId,page:n.page};Object.assign(note,{quote,memo,label,claim,question,nature,review:!!reviewPage});if(!saved)this.get().notes.push(note);else for(const para of this.get().paragraphs)if(para.runs.some(r=>r.cite===note.id))para.verified=false;
       this.onChange();closeModal();this.render();toast('근거를 저장했습니다.');if(e.submitter?.value==='cite')this.cite(note);
     };
   }
