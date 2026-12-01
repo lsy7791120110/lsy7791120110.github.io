@@ -1,7 +1,7 @@
-import {lookupDOI} from './crossref.js?v=4';
-import {fieldDetails,readFieldDetails,metadataGaps} from './templates.js?v=4';
-import {clean, fields, normalizeDOI, validDOI} from './model.js?v=4';
-import {modal, closeModal, $, esc} from './ui.js?v=4';
+import {lookupDOI} from './crossref.js?v=10';
+import {fieldDetails,readFieldDetails,metadataGaps} from './templates.js?v=10';
+import {clean, fields, normalizeDOI, validDOI} from './model.js?v=10';
+import {modal, closeModal, $, esc} from './ui.js?v=10';
 export const fieldNames={title:'논문 제목',authors:'저자 · 게재 순서',journal:'저널 정식명',shortJournal:'확인된 저널 약칭',year:'발행 연도',volume:'권',issue:'호',pages:'페이지 범위',articleNumber:'논문 번호',doi:'DOI'};
 export function missing(m) {
   return ['title','authors','journal','year','volume','issue',...(!m.articleNumber?['pages']:[]),'doi'].filter(k=>!m[k]).map(k=>k==='pages'?'페이지 또는 논문 번호':fieldNames[k]);
@@ -27,7 +27,7 @@ export function review(d,onSave,after,project,existing=[]) {
     m.authors=m.authors.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean).join('; ');
     const duplicate=m.doi && existing.find(x=>x.id!==d.id && normalizeDOI(x.meta.doi||'').toLowerCase()===m.doi.toLowerCase());
     if(duplicate && !confirm('이 프로젝트에 같은 DOI의 자료가 있습니다. 두 자료를 유지하고 같은 문헌 번호를 사용할까요?'))return;
-    readFieldDetails(form,d);for(const para of project.paragraphs)if(para.runs.some(r=>r.paperId===d.id))para.verified=false;d.meta=m;d.confirmed=true;closeModal();onSave();after?.();
+    readFieldDetails(form,d);for(const para of project.paragraphs)if(para.runs.some(r=>r.paperId===d.id))para.verified=false;d.meta=m;d.confirmed=true;d.userConfirmed=true;closeModal();onSave();after?.();
   };
   if(d.hasPDF===false)form.elements.title.required=true;
   form.elements.doi.oninput=()=>form.elements.doi.setCustomValidity('');

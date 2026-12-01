@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./flow.css?v=9">
   <link rel="stylesheet" href="./selection.css?v=5">
   <link rel="stylesheet" href="./templates.css?v=4">
-  <link rel="stylesheet" href="./editor.css?v=6">
+  <link rel="stylesheet" href="./editor.css?v=10">
   <link rel="stylesheet" href="./import.css?v=4">
 </head>
 <body>
@@ -27,7 +27,7 @@
         <details class="file-menu menu">
           <summary aria-label="파일 메뉴"><span data-icon="folder"></span><span>파일</span><span data-icon="down" data-size="14"></span></summary>
           <div class="menu-body">
-            <p class="small backup-help">이 브라우저에만 저장되며 자동 동기화되지 않습니다. 백업에는 원고·PDF·메모·인용이 포함됩니다. 복원하면 새 논문이 생깁니다.</p>
+            <p class="small backup-help">이 브라우저에만 저장되며 자동 동기화되지 않습니다. 백업에는 원고·PDF·그림 원본·메모·인용이 포함됩니다. 복원하면 새 논문이 생깁니다.</p>
             <button id="backup"><span data-icon="download"></span>프로젝트 백업</button>
             <button id="restore"><span data-icon="restore"></span>백업 복원</button>
           </div>
@@ -124,6 +124,6 @@
   <input hidden id="backupInput" type="file" accept=".zip,.soyeon,application/zip">
   <div id="toast" role="status" hidden></div>
   <noscript>이 작업실을 사용하려면 브라우저에서 JavaScript를 허용하세요.</noscript>
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>

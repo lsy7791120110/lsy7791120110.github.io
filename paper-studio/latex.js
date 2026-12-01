@@ -1,5 +1,5 @@
-import {inlineCitations, normalizeDOI} from './model.js?v=4';
-import {bibKey, exportReview} from './export-data.js?v=5';
+import {inlineCitations, normalizeDOI} from './model.js?v=10';
+import {bibKey, exportReview, manuscriptIssue} from './export-data.js?v=10';
 
 const special = {
   '\\': '\\textbackslash{}', '{': '\\textbraceleft{}', '}': '\\textbraceright{}',
@@ -45,7 +45,7 @@ function thesisType(degree) {
   return masters ? 'mastersthesis' : 'phdthesis';
 }
 
-function bibEntry(paper) {
+function bibEntry(paper,key) {
   const m=paper.meta, details=paper.details || {};
   // \url reads its argument verbatim; encode characters that could close
   // the BibTeX field or introduce ambiguous TeX tokens.
@@ -86,7 +86,7 @@ function bibEntry(paper) {
   record.keywords = bibText(paper.reading?.keywords ?? details.keywords ?? '');
   const lines = Object.entries(record).filter(([, value]) => value)
     .map(([name, value]) => `  ${name} = {${value}}`);
-  return `@${type}{${bibKey(paper)},\n${lines.join(',\n')}\n}`;
+  return `@${type}{${key},\n${lines.join(',\n')}\n}`;
 }
 function paragraphText(runs, keys, numbers) {
   return inlineCitations(runs, numbers,
@@ -103,26 +103,35 @@ function paragraphText(runs, keys, numbers) {
       return `\\leavevmode\\cite{${ids.join(',')}}`;
     });
 }
-function manuscriptBody(project, keys, numbers) {
+function manuscriptBody(project, keys, numbers, figures, files) {
   const sections = new Map((project.sections || []).map(s => [s.id, s.title.trim()]));
   const parts = [];
-  let lastSection;
-  for (const paragraph of project.paragraphs) {
+  let lastSection, imageCount=0;
+  for (const [index,paragraph] of project.paragraphs.entries()) {
     const text = paragraphText(paragraph.runs, keys, numbers);
-    if (!text.trim()) continue;
+    const figure=paragraph.role==='figure' && figures.get(paragraph.id);
+    if (!text.trim() && !figure) continue;
+    if (paragraph.role==='figure' && !figure) throw Error('문단 '+(index+1)+'의 그림 캡션에 파일을 연결하세요.');
     const heading = sections.get(paragraph.sectionId);
     if (heading && paragraph.sectionId !== lastSection) {
       parts.push(`\\section*{${bibText(heading)}}`);
     }
     if (paragraph.role==='heading') parts.push(`\\subsection*{${text}}`);
     else if (paragraph.role==='figure' || paragraph.role==='table') {
-      parts.push(`\\begin{minipage}{\\linewidth}\n\\captionof*{${paragraph.role}}{${text}}\n\\end{minipage}\\par`);
+      let image='';
+      if(figure){
+        if(!(figure.bytes instanceof Uint8Array) || !figure.bytes.length || !Number.isFinite(figure.widthMm) || figure.widthMm<=0) throw Error('그림 파일과 목표 폭을 확인하세요.');
+        const path='figures/figure-'+(++imageCount)+'.png';
+        files[path]=figure.bytes;
+        image=`\\centering\\includegraphics[width=${figure.widthMm}mm]{${path}}\\par\n`;
+      }
+      parts.push(`\\noindent\\begin{minipage}{\\linewidth}\n${image}\\captionof*{${paragraph.role}}{${text}}\n\\end{minipage}\\par`);
     } else parts.push(text);
     lastSection = paragraph.sectionId;
   }
   return parts.join('\n\n');
 }
-// The driver travels inside the .tex file, so two files suffice on Overleaf.
+// The bibliography driver travels inside the .tex file.
 // It uses BibTeX's name parser and processes entries in citation order.
 const bibliographyStyle = brackets => String.raw`\begin{filecontents*}[overwrite]{soyeon-acs.bst}
 ENTRY { author title journal shortjournal year volume number pages eid doi organization institution
@@ -201,26 +210,30 @@ EXECUTE {end.list}
 \end{filecontents*}
 `;
 
-function formatBib(entries) {
-  return entries.length ? entries.map(bibEntry).join('\n\n')+'\n' : '';
+function formatBib(entries,stableIds) {
+  return entries.length ? entries.map(d=>bibEntry(d,bibKey(d,stableIds?.get(d.id)))).join('\n\n')+'\n' : '';
 }
 
 export function bibFile(project,scope='cited') {
-  const {entries}=exportReview(project,scope);
-  return formatBib(entries);
+  const review=exportReview(project,scope);
+  const issue=scope==='cited' && manuscriptIssue(review);
+  if(issue)throw Error(issue);
+  return formatBib(review.entries,scope==='cited'?review.stableIds:null);
 }
 
-export function latexFiles(project) {
+export function latexFiles(project,figures=new Map()) {
   if (!['acs-numeric','numeric-brackets'].includes(project.style)) throw Error('LaTeX에서 지원하지 않는 참고문헌 양식입니다.');
-  const {entries,numbers,keyPaper,broken}=exportReview(project,'cited');
-  if (broken.length) throw Error('끊긴 인용 '+broken.length+'개를 수정한 뒤 원고를 내보내세요.');
-  const keys=entries.map(paper=>bibKey(keyPaper.get(paper.id)));
-  const body = manuscriptBody(project, keys, numbers);
+  const review=exportReview(project,'cited'), {entries,numbers,stableIds}=review;
+  const issue=manuscriptIssue(review);
+  if(issue)throw Error(issue);
+  const keys=entries.map(paper=>bibKey(paper,stableIds.get(paper.id)));
+  const files={};
+  const body = manuscriptBody(project, keys, numbers, figures, files);
   const brackets=project.style==='numeric-brackets';
   const manuscript = String.raw`% !TeX program = xelatex
 % Compile with XeLaTeX, BibTeX, XeLaTeX, XeLaTeX (or latexmk -xelatex).
 ${entries.length ? bibliographyStyle(brackets) : ''}\documentclass[11pt]{article}
-\usepackage{fontspec}
+${Object.keys(files).length ? '\\usepackage[a4paper,margin=25mm]{geometry}\n\\usepackage{graphicx}\n' : ''}\usepackage{fontspec}
 \setmainfont{Noto Serif CJK KR}[ItalicFeatures={FakeSlant=0.15},ItalicFont={Noto Serif CJK KR}]
 \XeTeXlinebreaklocale "ko"
 \XeTeXlinebreakskip=0pt plus 1pt
@@ -234,7 +247,7 @@ ${entries.length ? bibliographyStyle(brackets) : ''}\documentclass[11pt]{article
 \renewcommand{\bibnumfmt}[1]{${brackets?'[#1]':'(#1)'}}
 \renewcommand{\refname}{참고문헌}
 \providecommand{\doi}[1]{\texttt{#1}}
-\title{${literal(project.name).replace(/\s+/g,' ').trim()}}
+\title{${literal(project.title || project.name).replace(/\s+/g,' ').trim()}}
 \author{}
 \date{}
 \begin{document}
@@ -242,5 +255,5 @@ ${entries.length ? bibliographyStyle(brackets) : ''}\documentclass[11pt]{article
 ${body}
 ${entries.length ? '\n\\bibliographystyle{soyeon-acs}\n\\bibliography{references}\n' : ''}\end{document}
 `;
-  return {'manuscript.tex':manuscript,'references.bib':formatBib(entries)};
+  return {'manuscript.tex':manuscript,'references.bib':formatBib(entries,stableIds),...files};
 }

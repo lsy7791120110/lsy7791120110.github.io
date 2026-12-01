@@ -32,6 +32,9 @@
 .cite + .cite:before { content: ","; }
 #paragraphs[data-style="numeric-brackets"] .cite { vertical-align: baseline; font-size: .9em; }
 #paragraphs[data-style="numeric-brackets"] .cite + .cite:before { content: none; }
+/* A second source for the same adjacent number keeps its own clickable link. */
+#paragraphs .cite.repeat-cite::before { content: none; }
+.cite.repeat-cite::after { content: "⛓︎"; }
 .edit .broken-cite { color: var(--danger); background: var(--danger-soft); text-decoration: underline dotted; }
 .editor-foot { justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 20px 10px; color: var(--muted); font-size: .78rem; }
 #addPara { color: var(--accent); }
@@ -59,3 +62,13 @@
 }
 
 @media(max-width: 440px) { .draft-format .format-label { display: none; } }
+
+.figure-attachment { margin: 8px 0 0; overflow-wrap: anywhere; }
+.figure-preview { display: block; max-width: 100%; max-height: 190px; width: auto; height: auto; margin: 0 0 8px; object-fit: contain; }
+.figure-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.figure-controls label { font-size: .875rem; }
+.figure-controls input[type=number] { width: 5rem; padding: 3px 6px; }
+.figure-picker { position: relative; display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; cursor: pointer; }
+.figure-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.figure-picker input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.figure-attachment p { margin: 4px 0 0; }

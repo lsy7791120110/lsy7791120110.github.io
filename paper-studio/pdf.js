@@ -1,5 +1,5 @@
 import * as pdfjs from './vendor/pdf.min.mjs';
-import {fields,normalizeDOI,validDOI} from './model.js?v=4';
+import {fields,normalizeDOI,validDOI} from './model.js?v=10';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const asset = p => new URL('./vendor/'+p+'/', import.meta.url).href;
 export const openPDF = data => pdfjs.getDocument({data,cMapUrl:asset('cmaps'),cMapPacked:true,standardFontDataUrl:asset('standard_fonts'),wasmUrl:asset('wasm'),iccUrl:asset('iccs'),isEvalSupported:false,useSystemFonts:true,enableXfa:false}).promise;

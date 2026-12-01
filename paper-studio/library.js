@@ -1,13 +1,14 @@
-import {keywords,filtered,exportRIS,needsReview} from './library-tools.js?v=2';
-import {duplicateHints} from './duplicates.js';
+import {keywords,filtered,exportRIS,needsReview} from './library-tools.js?v=10';
+import {chooseDoiRecord} from './doi-review.js?v=10';
+import {duplicateHints} from './duplicates.js?v=10';
 import {mountTextLayer} from './selection.js?v=4';
-import {documentKinds} from './templates.js?v=4';
-import {webURL} from './project.js?v=4';
-import {$,$$,esc,icon,modal,closeModal,toast} from './ui.js?v=4';
-import {searchPages,openPDF} from './pdf.js?v=4';
-import {uid, bibliography, normalizeDOI, validDOI} from './model.js?v=4';
-import {readingFields, bindReading, readReading, firstReadingPage} from './reading.js?v=4';
-import {review} from './metadata.js?v=4';
+import {documentKinds} from './templates.js?v=10';
+import {webURL} from './project.js?v=10';
+import {$,$$,esc,icon,modal,closeModal,toast} from './ui.js?v=10';
+import {searchPages,openPDF} from './pdf.js?v=10';
+import {uid, bibliography, normalizeDOI, validDOI} from './model.js?v=10';
+import {readingFields, bindReading, readReading, firstReadingPage} from './reading.js?v=10';
+import {review} from './metadata.js?v=10';
 const blank=(ico,title,msg)=>'<div class="empty">'+icon(ico,30)+'<strong>'+title+'</strong>'+msg+'</div>';
 function sourceURL(d) {
   const url = webURL(d.details?.url);
@@ -92,6 +93,11 @@ export class Library {
       $('.metadata',card).onclick=()=>review(d,()=>{this.onChange();this.render();},null,this.get(),this.get().papers);
       $('[data-cite-paper]',card).onclick=()=>this.actions.citePaper(d);
       $('[data-reading-paper]',card).onclick=()=>this.reading(d);
+      const choose=$('[data-choose-representative]',card);
+      if(choose)choose.onclick=()=>{
+        const group=bibliography(p).doiGroups.find(group=>group.members.includes(d));
+        chooseDoiRecord(p,group,()=>{this.onChange();this.render();});
+      };
       const input=$('[data-attach-file]',card);
       if(input){
         $('[data-attach]',card).onclick=()=>input.click();
@@ -112,7 +118,7 @@ export class Library {
       const matches=hints[kind];
       if(!matches.length)return '';
       const label=kind==='same'?'동일 DOI 중복':'병합 후보 · 제목·저자·연도 유사';
-      return '<details><summary>'+label+' '+matches.length+'건</summary><ul>'+matches.map(p=>'<li>'+esc([title(p),p.meta.authors,p.meta.year,p.meta.doi].filter(Boolean).join(' · '))+'</li>').join('')+'</ul></details>';
+      return '<details><summary>'+label+' '+matches.length+'건</summary><ul>'+matches.map(p=>'<li>'+esc([title(p),p.meta.authors,p.meta.year,p.meta.doi].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>'+(kind==='same'?'<button type="button" class="textbtn" data-choose-representative>대표 서지정보 선택</button>':'')+'</details>';
     }).join('') : '';
     const reading=d.reading;
     const hasReading=reading && [reading.reason,reading.memo,reading.keywords,reading.page,reading.locator].some(Boolean);

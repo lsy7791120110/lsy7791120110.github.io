@@ -1,5 +1,5 @@
-import {resolvesTo,runText} from './model.js?v=4';
-import { $, $$, esc, modal, closeModal } from './ui.js?v=4';
+import {resolvesTo,runText} from './model.js?v=10';
+import { $, $$, esc, modal, closeModal } from './ui.js?v=10';
 
 export const documentKinds = {
   article: '저널 논문', law: '법령', guideline: '가이드라인', report: '기관 보고서', dataset: '데이터셋', thesis:'학위논문'
@@ -173,8 +173,9 @@ function sectionOf(p,para) {
   const item=p.sections?.find(s=>s.id===(para.sectionId??para.section));
   return item?.title || item?.name || '';
 }
-function paraTitle(p,para) {
-  return [sectionOf(p,para),'문단 '+(p.paragraphs.indexOf(para)+1)].filter(Boolean).join(' · ');
+export function paraTitle(p,para) {
+  const number=p.paragraphs.filter(row=>row.sectionId===para.sectionId).indexOf(para)+1;
+  return [sectionOf(p,para),'문단 '+number].filter(Boolean).join(' · ');
 }
 function claimRow(p,para,notes,papers) {
   const citations=para.runs.filter(r=>runText(r)===null);

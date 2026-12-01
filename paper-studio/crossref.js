@@ -1,4 +1,4 @@
-import {normalizeDOI,validDOI,doiKey} from './model.js?v=4';
+import {normalizeDOI,validDOI,doiKey} from './model.js?v=10';
 
 function stripMarkup(value) {
   const text=String(value??'');

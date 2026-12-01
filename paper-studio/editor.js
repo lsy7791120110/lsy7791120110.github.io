@@ -1,7 +1,8 @@
-import {ensureSection,orderParagraphs} from './project.js?v=4';
-import {paragraph,combine,bibliography,plain,citationKey,runText} from './model.js?v=4';
-import {inlineHTML} from './format.js?v=4';
-import {$,$$,esc,icon,toast} from './ui.js?v=4';
+import {readFigure,figureKey,maxFigureWidth} from './figures.js?v=10';
+import {ensureSection,orderParagraphs} from './project.js?v=10';
+import {paragraph,combine,bibliography,plain,numberForRun,runText} from './model.js?v=10';
+import {inlineHTML} from './format.js?v=10';
+import {$,$$,esc,icon,toast} from './ui.js?v=10';
 
 const tokenType='application/x-soyeon-citations';
 const roles={body:'본문',heading:'소제목',figure:'그림 캡션',table:'표 캡션'};
@@ -84,9 +85,9 @@ function runsHTML(runs,numbers,style) {
       const value=esc(text);
       return r.mark==='sup'||r.mark==='sub'?'<'+r.mark+'>'+value+'</'+r.mark+'>':value;
     }
-    const n=numbers.get(citationKey(r)), broken=!n;
+    const n=numberForRun(r,numbers), broken=!n;
     const label=broken?'인용 연결 끊김':style==='numeric-brackets'?'['+n+']':String(n);
-    return '<span class="cite'+(broken?' broken-cite':'')+'" contenteditable="false"'+
+    return '<span class="cite'+(broken?' broken-cite':'')+'" role="button" tabindex="0" contenteditable="false"'+
       (r.cite?' data-cite="'+esc(r.cite)+'"':'')+(r.paperId?' data-paper="'+esc(r.paperId)+'"':'')+
       ' title="'+(broken?'끊긴 인용 확인 또는 빼기':r.cite?'인용 근거 보기':'인용 문헌 보기')+'">'+label+'</span>';
   }).join('');
@@ -100,7 +101,8 @@ function validRun(r){
 }
 
 export class Editor {
-  constructor(get,change,onCitation) {
+  constructor(get,change,onCitation,figureAssets) {
+    this.figureAssets=figureAssets;this.figureURLs=new Map();this.figureReads=new WeakMap();
     this.get=get;this.change=change;this.onCitation=onCitation;
     this.root=$('#paragraphs');
     this.installTools();
@@ -116,6 +118,9 @@ export class Editor {
       if(e.target.closest('[data-delete]'))this.remove();
     });
     this.root.addEventListener('keydown',e=>{
+      if(e.target.matches('.cite') && ['Enter',' '].includes(e.key)){
+        e.preventDefault();e.target.click();return;
+      }
       if(e.isComposing || e.keyCode===229 || !e.target.matches('.edit'))return;
       if(e.key==='Enter' && !e.shiftKey){e.preventDefault();this.split();}
     });
@@ -157,12 +162,68 @@ export class Editor {
     this.roleSelect=$('#paragraphRole',bar);
     this.roleSelect.onchange=()=>{
       const para=this.model();if(!para)return;
-      para.role=this.roleSelect.value;this.editable().dataset.role=para.role;this.change();
+      para.role=this.roleSelect.value;this.editable().dataset.role=para.role;
+      this.renderFigure(para,this.editable().closest('.para'));this.change();
     };
     $$('[data-script]',bar).forEach(btn=>{
       btn.addEventListener('mousedown',e=>{e.preventDefault();});
       btn.onclick=()=>this.applyMark(btn.dataset.script);
     });
+  }
+  releaseFigureViews() {
+    for(const url of this.figureURLs.values())URL.revokeObjectURL(url);
+    this.figureURLs.clear();
+  }
+  renderFigure(para,box) {
+    const previous=this.figureURLs.get(para.id);
+    if(previous){URL.revokeObjectURL(previous);this.figureURLs.delete(para.id);}
+    box.querySelector('.figure-attachment')?.remove();
+    if(!['figure','table'].includes(para.role) && !para.figure)return;
+    const host=document.createElement('div');host.className='figure-attachment';box.append(host);
+    if(para.role!=='figure'){
+      host.className+=' small';
+      host.textContent=para.role==='table'?'표 캡션만 내보냅니다. 표 데이터는 원고 양식에서 추가하세요.':'연결한 그림은 문단 형식을 그림 캡션으로 바꾸면 다시 표시됩니다.';
+      return;
+    }
+    const project=this.get(),f=para.figure;
+    const asset=f && this.figureAssets.getAssets().get(figureKey(f.id));
+    const preview=asset?.blob ? '<img class="figure-preview" alt="연결한 그림 미리보기">' : '';
+    host.innerHTML=preview+'<div class="figure-controls"><label class="outline figure-picker">'+(f?'그림 교체':'그림 연결 (SVG/PNG)')+
+      '<input type="file" accept=".svg,.png,image/svg+xml,image/png" data-figure-file></label>'+
+      (f?'<label>출력 폭 <input type="number" data-figure-width aria-label="그림 출력 폭 (mm)" min="1" max="'+maxFigureWidth(f)+'" step="any"> mm</label><button type="button" class="textbtn" data-figure-remove>연결 해제</button>':'')+
+      '</div><p class="small" data-figure-status></p>';
+    const status=host.querySelector('[data-figure-status]');
+    if(f){
+      status.textContent=f.filename+' · '+(f.type==='image/svg+xml'?'SVG 원본 보관 · Word·LaTeX에는 PNG 사본 삽입':'Word·LaTeX에 원본 PNG 삽입');
+      if(preview){
+        const url=URL.createObjectURL(asset.blob);
+        this.figureURLs.set(para.id,url);host.querySelector('img').src=url;
+      } else status.textContent+=' · 원본을 다시 연결하세요.';
+      const width=host.querySelector('[data-figure-width]');width.value=f.widthMm;
+      width.onchange=()=>{
+        if(!width.value || !width.checkValidity()){width.reportValidity();width.value=f.widthMm;return;}
+        f.widthMm=width.valueAsNumber;this.change();
+      };
+      host.querySelector('[data-figure-remove]').onclick=()=>{
+        if(!confirm('이 문단에서 그림 연결을 해제할까요? 캡션은 남습니다.'))return;
+        this.figureReads.delete(para);delete para.figure;this.renderFigure(para,box);this.change();
+      };
+    } else status.textContent='그림 파일을 선택한 뒤 출력 폭을 mm로 지정하세요.';
+    const input=host.querySelector('[data-figure-file]');
+    input.onchange=async()=>{
+      const file=input.files[0];if(!file)return;
+      const token={};this.figureReads.set(para,token);
+      input.disabled=true;status.textContent='그림 파일을 확인하고 있습니다.';
+      try {
+        const {figure,blob}=await readFigure(file,f?.widthMm || 120);
+        if(this.get()!==project || para.role!=='figure' || !project.paragraphs.includes(para) || this.figureReads.get(para)!==token)return;
+        this.figureAssets.addAsset({projectId:project.id,paperId:figureKey(figure.id),blob});
+        para.figure=figure;this.change();
+        const now=this.root.querySelector('[data-id="'+CSS.escape(para.id)+'"]');
+        if(now)this.renderFigure(para,now);
+      } catch(e){status.textContent=e.message;toast(e.message,true);}
+      finally{input.disabled=false;input.value='';}
+    };
   }
   activate(id) {
     if(this.active!==id)this.range=null;
@@ -191,9 +252,10 @@ export class Editor {
     ensureSection(p);const visible=p.paragraphs.filter(x=>x.sectionId===p.activeSection);
     if(reset || !visible.some(x=>x.id===this.active))this.active=(visible.find(x=>x.id===p.activeParagraph)||visible[0]).id;
     p.activeParagraph=this.active;
-    this.range=null;this.root.dataset.style=p.style;
+    this.range=null;this.root.dataset.style=p.style;this.releaseFigureViews();
     this.root.innerHTML=visible.map((x,i)=>'<div class="para'+(x.id===this.active?' active':'')+'" data-id="'+esc(x.id)+'"><div class="para-top"><span>문단 '+(i+1)+'</span><div class="para-actions"><select data-relocate class="kind-select" aria-label="문단을 다른 절로 이동"><option value="'+esc(x.sectionId)+'">절 이동</option>'+p.sections.filter(s=>s.id!==x.sectionId).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join('')+'</select>'+(visible.length>1?'<button data-move="-1" aria-label="문단 위로" '+(i===0?'disabled':'')+'>'+icon('up')+'</button><button data-move="1" aria-label="문단 아래로" '+(i===visible.length-1?'disabled':'')+'>'+icon('down')+'</button><button data-delete aria-label="문단 삭제">'+icon('trash')+'</button>':'')+'</div></div><div class="edit" data-role="'+esc(x.role||'body')+'" role="textbox" aria-label="문단 '+(i+1)+' 본문" aria-multiline="true" contenteditable="true" spellcheck="false" data-placeholder="여기에 원고를 작성하세요.">'+runsHTML(x.runs,numbers,p.style)+'</div></div>').join('');
     this.roleSelect.value=this.model()?.role || 'body';
+    this.root.querySelectorAll('.para').forEach((box,i)=>this.renderFigure(visible[i],box));
     this.renumber(numbers);
     if(selection && prev===this.active)this.range=makeRange(this.editable(),selection);
   }
@@ -249,20 +311,49 @@ export class Editor {
   }
   remove(){
     const arr=this.get().paragraphs,i=arr.indexOf(this.model());if(arr.length===1)return;
-    if(arr[i].runs.length && !window.confirm('이 문단을 삭제할까요? 문단에 있던 인용도 함께 제거됩니다.'))return;
+    if((arr[i].runs.length || arr[i].figure) && !window.confirm('이 문단을 삭제할까요? 문단의 인용과 첨부 그림도 함께 제거됩니다.'))return;
     arr.splice(i,1);this.active=arr[Math.min(i,arr.length-1)].id;this.render();this.change();
   }
   renumber(numbers){
     const style=this.get().style;this.root.dataset.style=style;
-    $$('.cite',this.root).forEach(x=>{
-      const n=numbers.get(citationKey(nodeRun(x)));
-      x.classList.toggle('broken-cite',!n);
-      let label=n ? String(n) : '인용 연결 끊김';
-      if(n && style==='numeric-brackets'){
-        const adjacent=other=>other?.classList?.contains('cite') && numbers.has(citationKey(nodeRun(other)));
-        label=(adjacent(x.previousSibling)?', ':'[')+n+(adjacent(x.nextSibling)?'':']');
+    let group=[],previous=null;
+    function finishGroup(){
+      const seen=new Set();
+      const unique=group.filter(({number})=>{
+        if(seen.has(number))return false;
+        seen.add(number);return true;
+      });
+      let index=0;
+      for(const item of group){
+        const {chip,number,action}=item, repeat=item!==unique[index];
+        let label='';
+        if(!repeat){
+          label=style==='numeric-brackets'?(index===0?'[':', ')+number+(index===unique.length-1?']':''):String(number);
+          index++;
+        }
+        chip.classList.toggle('repeat-cite',repeat);
+        chip.title=repeat?'같은 번호 '+number+' · '+action:action;
+        chip.setAttribute('aria-label','인용 '+number+' · '+action);
+        if(chip.textContent!==label)chip.textContent=label;
       }
-      if(x.textContent!==label)x.textContent=label;
-    });
+      group=[];
+    }
+    for(const chip of $$('.cite',this.root)){
+      const number=numberForRun(nodeRun(chip),numbers);
+      let before=chip.previousSibling;
+      while(before?.nodeType===Node.TEXT_NODE && !before.data)before=before.previousSibling;
+      if(!number || previous!==before)finishGroup();
+      chip.classList.toggle('broken-cite',!number);
+      if(number){
+        group.push({chip,number,action:chip.dataset.cite?'인용 근거 보기':'인용 문헌 보기'});
+      }else{
+        chip.classList.remove('repeat-cite');
+        chip.title='끊긴 인용 확인 또는 빼기';
+        chip.setAttribute('aria-label',chip.title);
+        if(chip.textContent!=='인용 연결 끊김')chip.textContent='인용 연결 끊김';
+      }
+      previous=number?chip:null;
+    }
+    finishGroup();
   }
 }

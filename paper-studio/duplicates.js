@@ -1,4 +1,4 @@
-import {doiKey} from './model.js?v=4';
+import {doiKey} from './model.js?v=10';
 
 function words(value) {
   return String(value || '').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];

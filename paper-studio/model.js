@@ -44,36 +44,88 @@ export function authorInitials(name) {
   }).join('-')).join(' ');
   return initials ? family + ', ' + initials : family;
 }
+export function hasBibliographicTitle(title) {
+  return !!title?.trim() && !/^(?:https?:\/\/|www\.|(?:(?:dx\.)?doi\.org\/)|(?:doi\s*:\s*)?10\.\d{4,9}\/)/i.test(title.trim());
+}
+function metadataScore(paper) {
+  const m=paper.meta, details=paper.details || {};
+  const title=hasBibliographicTitle(m.title), authors=!!(m.authors || details.agency)?.trim();
+  // Existing projects only have the confirmed flag. New imports distinguish
+  // manual confirmation from metadata filled in by a DOI lookup.
+  const checked=paper.userConfirmed ?? paper.confirmed;
+  return (title ? 1000 : 0) + (checked ? 100 : 0) + (authors ? 30 : 0) +
+    [m.journal || details.university,m.year,m.volume,m.issue,m.pages || m.articleNumber,
+     m.shortJournal,details.version,details.issued,details.url].filter(value=>value?.trim()).length;
+}
+function authorList(value) {
+  return (value || '').split(/[;\n]+/).map(name=>{
+    const parts=name.split(',');
+    if(parts.length===2)name=parts[1]+' '+parts[0];
+    return clean(name);
+  }).filter(Boolean).join('|');
+}
+function recordsDisagree(members) {
+  const titles=new Set(),authors=new Set();
+  for(const {meta,details} of members) {
+    if(!hasBibliographicTitle(meta.title))continue;
+    titles.add(meta.title.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim().replace(/\.$/,''));
+    const names=authorList(meta.authors || details?.agency);
+    if(names)authors.add(names);
+  }
+  return titles.size>1 || authors.size>1;
+}
 export function bibliography(p) {
   const papers = new Map(p.papers.map(d=>[d.id,d]));
   const notes = new Map(p.notes.map(n=>[n.id,n]));
-  const keyPaper=new Map(), firstByDOI=new Map();
+  const keyPaper=new Map(papers), stableIds=new Map(), byDOI=new Map(), doiGroups=[];
   for(const d of p.papers){
     const key=doiKey(d.meta.doi);
-    if(key && !firstByDOI.has(key))firstByDOI.set(key,d);
-    keyPaper.set(d.id,key?firstByDOI.get(key):d);
+    if(!key)continue;
+    if(!byDOI.has(key))byDOI.set(key,[]);
+    byDOI.get(key).push(d);
   }
-  const entries=[],numbers=new Map();
+  for(const [doi,members] of byDOI){
+    if(members.length<2)continue;
+    const chosen=members.find(d=>d.id===p.doiRepresentatives?.[doi]);
+    const representative=chosen || members.reduce((best,d)=>metadataScore(d)>metadataScore(best)?d:best);
+    const conflict=!chosen && recordsDisagree(members);
+    for(const d of members){
+      keyPaper.set(d.id,representative);
+      // Past versions used the first record's ID for the shared BibTeX key.
+      stableIds.set(d.id,members[0].id);
+    }
+    doiGroups.push({doi,members,representative,chosenId:chosen?.id,conflict});
+  }
+  const entries=[],numbers=new Map(),canonicalNumbers=new Map();
   for(const para of p.paragraphs) for(const r of para.runs){
     if(runText(r)!==null)continue;
     const d=resolvesTo(r,notes,papers);
     if(!d)continue;
     const canonical=keyPaper.get(d.id);
-    if(!numbers.has(canonical.id)){entries.push(canonical);numbers.set(canonical.id,entries.length);}
-    numbers.set(d.id,numbers.get(canonical.id));
-    if(r.cite)numbers.set(r.cite,numbers.get(canonical.id));
+    if(!canonicalNumbers.has(canonical.id)){entries.push(canonical);canonicalNumbers.set(canonical.id,entries.length);}
+    const number=canonicalNumbers.get(canonical.id);
+    numbers.set(canonical.id,number);numbers.set(d.id,number);
+    if(r.cite)numbers.set(r.cite,number);
   }
-  return {entries,numbers,keyPaper};
+  // A valid note elsewhere can share either ID with a damaged citation.
+  // Resolve the complete run so the damaged link never inherits its number.
+  numbers.forRun=run=>{
+    const source=resolvesTo(run,notes,papers);
+    return source?canonicalNumbers.get(keyPaper.get(source.id).id):undefined;
+  };
+  for(const group of doiGroups)group.cited=canonicalNumbers.has(group.representative.id);
+  return {entries,numbers,keyPaper,stableIds,doiGroups};
 }
 const digits = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 export const superscript = n => String(n).split('').map(d=>digits[Number(d)]).join('');
+export const numberForRun=(run,numbers)=>numbers.forRun?numbers.forRun(run):numbers.get(citationKey(run));
 export function inlineCitations(runs,numbers,text,group) {
   const out=[], adjacent=new Set();
   const flush=()=>{if(adjacent.size){out.push(group([...adjacent]));adjacent.clear();}};
   for(const r of runs) {
     const value=runText(r);
     if(value!==null){if(value){flush();out.push(text(value,r.mark));}}
-    else adjacent.add(numbers.get(citationKey(r)) || '?');
+    else adjacent.add(numberForRun(r,numbers) || '?');
   }
   flush();return out.join('');
 }

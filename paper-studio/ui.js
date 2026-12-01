@@ -1,4 +1,4 @@
-import {escapeHTML} from './format.js?v=4';
+import {escapeHTML} from './format.js?v=10';
 export const $ = (s,scope=document)=>scope.querySelector(s);
 export const $$ = (s,scope=document)=>[...scope.querySelectorAll(s)];
 const paths = {

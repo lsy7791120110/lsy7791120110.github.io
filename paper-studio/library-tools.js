@@ -1,7 +1,7 @@
-import {bibliography} from './model.js?v=4';
-import {writeRIS} from './ris.js?v=2';
-import {reviewFields,exportReview} from './export-data.js?v=5';
-import {download,safeName,toast} from './ui.js?v=4';
+import {bibliography} from './model.js?v=10';
+import {writeRIS} from './ris.js?v=10';
+import {reviewFields,exportReview,manuscriptIssue} from './export-data.js?v=10';
+import {download,safeName,toast} from './ui.js?v=10';
 
 const fold = value => String(value || '').normalize('NFKC').toLocaleLowerCase();
 export const keywords = paper => [...new Set(String(paper.reading?.keywords ?? paper.details?.keywords ?? '')
@@ -25,8 +25,9 @@ export function filtered(project, {query='', scope='', tag='', attachment=''}={}
 }
 
 export function exportRIS(project,scope) {
-  const {entries,broken} = exportReview(project,scope);
-  if (scope === 'cited' && broken.length) { toast('끊긴 인용을 수정한 뒤 내보내세요.',true); return; }
+  const review=exportReview(project,scope), {entries}=review;
+  const issue=scope==='cited' && manuscriptIssue(review);
+  if (issue) { toast(issue+' · 내보내기 탭에서 확인하세요.',true); return; }
   if (!entries.length) { toast('내보낼 참고문헌이 없습니다.'); return; }
   const suffix = scope === 'cited' ? '-인용문헌' : '-전체문헌';
   download(new Blob([writeRIS(entries)],{type:'application/x-research-info-systems;charset=utf-8'}),safeName(project.name)+suffix+'.ris');

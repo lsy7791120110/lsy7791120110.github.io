@@ -1,5 +1,5 @@
-import {bibliography, runText} from './model.js?v=4';
-import {metadataGaps} from './templates.js?v=4';
+import {bibliography, runText, hasBibliographicTitle} from './model.js?v=10';
+import {metadataGaps} from './templates.js?v=10';
 
 function citationIssue(run, papers, notes) {
   if (!run || typeof run !== 'object') return '문헌 연결 정보 없음';
@@ -21,7 +21,7 @@ export function reviewFields(paper) {
     : metadataGaps(paper);
   const title=paper.meta?.title?.trim() || '';
   // Some importers use the input link itself as a temporary title.
-  if (/^(?:https?:\/\/|doi:\s*10\.|10\.\d{4,9}\/)/i.test(title)) fields.push('URL·DOI 외 문헌 제목');
+  if (title && !hasBibliographicTitle(title)) fields.push('URL·DOI 외 문헌 제목');
   return fields;
 }
 
@@ -37,15 +37,23 @@ export function exportReview(project,scope='cited') {
       if (reason) broken.push({paragraphId:para.id,paragraphIndex,reason});
     }
   }
-  const {entries:cited,keyPaper,numbers}=bibliography(project);
+  const {entries:cited,keyPaper,numbers,stableIds,doiGroups}=bibliography(project);
+  const conflicts=doiGroups.filter(group=>group.cited && group.conflict);
   const entries=scope==='all' ? project.papers.slice() : cited;
   const partial=entries.map(paper=>({paper,fields:reviewFields(paper),unconfirmed:!paper.confirmed}))
     .filter(row=>row.unconfirmed || row.fields.length);
-  return {entries,keyPaper,numbers,broken,partial};
+  return {entries,keyPaper,numbers,stableIds,doiGroups,conflicts,broken,partial};
 }
 
-export function bibKey(paper) {
-  const id=String(paper.id);
+export function manuscriptIssue(review) {
+  const reasons=[];
+  if(review.broken.length)reasons.push('끊긴 인용 · '+[...new Set(review.broken.map(row=>'문단 '+(row.paragraphIndex+1)+' ('+row.reason+')'))].join(', '));
+  if(review.conflicts.length)reasons.push('대표 서지정보를 선택하세요 · '+review.conflicts.map(group=>group.doi).join(', '));
+  return reasons.join(' / ');
+}
+
+export function bibKey(paper,stableId=paper.id) {
+  const id=String(stableId);
   // Keep ordinary UUID keys compatible with past exports. BibTeX compares
   // citation keys case-insensitively, so encode noncanonical IDs losslessly.
   if (/^[a-z0-9_-]+$/.test(id)) return 'paper-'+id;

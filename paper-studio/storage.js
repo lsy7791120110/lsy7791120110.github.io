@@ -1,3 +1,4 @@
+import {figureKey} from './figures.js?v=10';
 let db;
 const doRequest = request => new Promise((resolve,reject)=>{
   request.onsuccess = () => resolve(request.result);
@@ -18,7 +19,7 @@ export const getAssets = id => doRequest(db.transaction('assets').objectStore('a
 export function commit(snapshot, expectedRev, assets = []) {
   return new Promise((resolve,reject)=>{
     let failure;
-    const tx = db.transaction(assets.length ? ['projects','assets'] : ['projects'],'readwrite');
+    const tx = db.transaction(['projects','assets'],'readwrite');
     const store = tx.objectStore('projects');
     const req = store.get(snapshot.id);
     req.onsuccess = () => {
@@ -28,7 +29,14 @@ export function commit(snapshot, expectedRev, assets = []) {
         tx.abort(); return;
       }
       store.put({...snapshot,rev:expectedRev + 1});
-      for (const a of assets) tx.objectStore('assets').add(a);
+      const assetStore=tx.objectStore('assets');
+      const retained=new Set(snapshot.paragraphs.flatMap(p=>p.figure ? [figureKey(p.figure.id)] : []));
+      for(const para of req.result?.paragraphs || []) {
+        if(para.figure && !retained.has(figureKey(para.figure.id)))assetStore.delete([snapshot.id,figureKey(para.figure.id)]);
+      }
+      for(const a of assets) {
+        if(!a.paperId.startsWith('@figure/') || retained.has(a.paperId))assetStore.add(a);
+      }
     };
     tx.oncomplete = () => resolve(expectedRev + 1);
     tx.onabort = () => reject(failure || tx.error || Error('저장 중단'));

@@ -1,16 +1,16 @@
-import {clean,doiKey,fields,normalizeDOI,uid,validDOI} from './model.js?v=4';
-import {webURL} from './project.js?v=4';
-import {lookupDOI} from './crossref.js?v=4';
-import {parseImportText} from './bib-import.js?v=4';
-import {isRIS,readRIS} from './ris.js?v=2';
-import {hashBytes} from './backup.js?v=4';
-import {inspectPDF} from './pdf.js?v=4';
-import {duplicateHints} from './duplicates.js';
-import {reviewFields} from './export-data.js?v=5';
-import {documentKinds} from './templates.js?v=4';
-import {fieldNames} from './metadata.js?v=4';
-import {readingFields,bindReading,readReading} from './reading.js?v=4';
-import {modal,closeModal,$,$$,esc,icon,toast} from './ui.js?v=4';
+import {clean,doiKey,fields,normalizeDOI,uid,validDOI} from './model.js?v=10';
+import {webURL} from './project.js?v=10';
+import {lookupDOI} from './crossref.js?v=10';
+import {parseImportText} from './bib-import.js?v=10';
+import {isRIS,readRIS} from './ris.js?v=10';
+import {hashBytes} from './backup.js?v=10';
+import {inspectPDF} from './pdf.js?v=10';
+import {duplicateHints} from './duplicates.js?v=10';
+import {reviewFields} from './export-data.js?v=10';
+import {documentKinds} from './templates.js?v=10';
+import {fieldNames} from './metadata.js?v=10';
+import {readingFields,bindReading,readReading} from './reading.js?v=10';
+import {modal,closeModal,$,$$,esc,icon,toast} from './ui.js?v=10';
 
 const aiPrompt='조건에 맞는 논문을 찾아줘. 추천 이유는 따로 쓰고, 마지막에는 복사용 블록을 만들어줘. 실제로 확인한 논문만 골라 DOI 링크를 한 줄에 하나씩 줘. DOI가 없으면 확인한 공식 URL을 줘. 모르는 DOI나 서지정보는 만들지 마.';
 const emptyMeta=()=>Object.fromEntries(fields.map(k=>[k,'']));
@@ -73,7 +73,11 @@ function markDuplicates(rows,project) {
   for(const d of project.papers){if(doiKey(d.meta.doi))dois.set(doiKey(d.meta.doi),'프로젝트에 등록된 DOI');if(d.hash)hashes.add(d.hash);if(urlKey(d))links.add(urlKey(d));if(bibKey(d))bibInputs.add(bibKey(d));}
   for(const r of rows){
     const d=r.paper,key=doiKey(d.meta.doi),url=urlKey(d),bib=bibKey(d);
-    r.duplicate=(key&&dois.get(key))||(d.hash&&hashes.has(d.hash)&&'같은 PDF 파일')||(url&&links.has(url)&&'같은 공식 URL')||(bib&&bibInputs.has(bib)&&'같은 서지 레코드')||'';
+    const sameFile=d.hash && hashes.has(d.hash);
+    r.repeatedDOI=!sameFile && key && dois.has(key)?key:'';
+    if(r.keepDOI!==r.repeatedDOI)r.keepDOI='';
+    r.duplicate=(sameFile && '같은 PDF 파일')||(r.repeatedDOI && !r.keepDOI && dois.get(key))||
+      (url&&links.has(url)&&'같은 공식 URL')||(bib&&bibInputs.has(bib)&&'같은 서지 레코드')||'';
     if(r.duplicate)continue;
     if(key)dois.set(key,'목록에 반복된 DOI');
     if(d.hash)hashes.add(d.hash);if(url)links.add(url);if(bib)bibInputs.add(bib);
@@ -149,6 +153,9 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
       const m=r.paper.meta;
       $('[data-byline]',el).textContent=[m.authors||r.paper.details.agency,m.journal,m.year,[m.volume,m.issue && '('+m.issue+')'].filter(Boolean).join(' '),m.pages||m.articleNumber,m.doi].filter(Boolean).join(' · ');
       const similar=hints.get(r.paper.id)?.similar || [];
+      const keep=$('[name=keepDOI]',el);
+      keep.closest('label').hidden=!r.repeatedDOI;
+      keep.checked=!!r.keepDOI;
       const message=r.duplicate || r.message || (label==='확인 필요'?'서지정보를 펼쳐 원문과 대조하세요.':'');
       $('[data-message]',el).textContent=[message,similar.length?'병합 후보 · '+similar.map(p=>p.meta.title).join(' / ')+' (각 자료로 보존)':''].filter(Boolean).join(' · ');
       const check=$('[name=saveItem]',el),cite=$('[name=citeItem]',el);check.disabled=!!r.duplicate||!!r.blocked;check.checked=!check.disabled&&r.selected;
@@ -158,9 +165,10 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
     progress.textContent=Object.entries(totals).map(([k,v])=>k+' '+v+'건').join(' · ');
   }
   function render(){
-    list.innerHTML=rows.map((r,i)=>'<article data-import-row="'+i+'" class="import-row"><div class="import-row-head"><span data-label></span><strong data-title></strong></div><p class="small import-byline" data-byline></p><p class="review-fields" data-message></p><div class="btnrow"><label class="check-label"><input type="checkbox" name="saveItem"> 프로젝트에 저장</label><label class="check-label"><input type="checkbox" name="citeItem"> 본문에 인용</label></div><details><summary>서지정보·활용 메모 편집</summary><p class="small raw-input">'+esc(r.raw)+'</p><div class="import-fields">'+metadataInputs(r)+'</div>'+readingFields(r.paper.reading)+'</details></article>').join('');
+    list.innerHTML=rows.map((r,i)=>'<article data-import-row="'+i+'" class="import-row"><div class="import-row-head"><span data-label></span><strong data-title></strong></div><p class="small import-byline" data-byline></p><p class="review-fields" data-message></p><div class="btnrow"><label class="check-label"><input type="checkbox" name="saveItem"> 프로젝트에 저장</label><label class="check-label"><input type="checkbox" name="citeItem"> 본문에 인용</label></div><label class="check-label" hidden><input type="checkbox" name="keepDOI">같은 DOI를 별도 항목으로 등록</label><details><summary>서지정보·활용 메모 편집</summary><p class="small raw-input">'+esc(r.raw)+'</p><div class="import-fields">'+metadataInputs(r)+'</div>'+readingFields(r.paper.reading)+'</details></article>').join('');
     for(const [i,r] of rows.entries()){
       const el=list.children[i];bindReading(el);
+      $('[name=keepDOI]',el).onchange=e=>{r.keepDOI=e.target.checked?r.repeatedDOI:'';r.selected=true;update();};
       $('[name=saveItem]',el).onchange=e=>{r.selected=e.target.checked;if(!r.selected)r.cite=false;update();};
       $('[name=citeItem]',el).onchange=e=>{r.cite=e.target.checked;update();};
       $('[name=importKind]',el).onchange=e=>{r.paper.kind=e.target.value;update();};
@@ -219,6 +227,7 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
       r.paper.reading=readReading(list.children[rows.indexOf(r)]);r.paper.meta.doi=normalizeDOI(r.paper.meta.doi);
       if(r.paper.meta.doi&&!validDOI(r.paper.meta.doi)){r.paper.meta.doi='';r.error=true;r.manual=false;}
       r.paper.confirmed=status(r)==='추가 가능';
+      r.paper.userConfirmed=r.manual;
     }
     committing=true;update();closeModal();
     try{await save(chosen,withCitations?chosen.filter(r=>r.cite).map(r=>r.paper):[],remaining);}

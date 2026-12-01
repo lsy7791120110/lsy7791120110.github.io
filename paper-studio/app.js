@@ -1,22 +1,26 @@
-import {prepareProject,thesisSections,stages,ensureSection,orderParagraphs} from './project.js?v=4';
-import {showCompare,renderChecks} from './templates.js?v=4';
-import {editOutline} from './outline.js?v=4';
-import {uid,project,bibliography,clone,fields,doiKey,clean,runText} from './model.js?v=4';
-import {openDB,listProjects,getProject,getAssets,commit} from './storage.js?v=4';
-import {makeBackup,readBackup,hashBytes} from './backup.js?v=4';
-import {inspectPDF} from './pdf.js?v=4';
-import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=4';
-import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=4';
-import {importDialog} from './importer.js?v=6';
-import {renderExports} from './export-panel.js?v=5';
-import {exportReview} from './export-data.js?v=5';
-import {Editor} from './editor.js?v=5';
-import {Library} from './library.js?v=6';
-import {review} from './metadata.js?v=4';
-import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=4';
+import {prepareProject,thesisSections,stages,ensureSection,orderParagraphs} from './project.js?v=10';
+import {showCompare,renderChecks} from './templates.js?v=10';
+import {editOutline} from './outline.js?v=10';
+import {uid,project,bibliography,clone,fields,doiKey,clean,runText} from './model.js?v=10';
+import {openDB,listProjects,getProject,getAssets,commit} from './storage.js?v=10';
+import {makeBackup,readBackup,hashBytes} from './backup.js?v=10';
+import {inspectPDF} from './pdf.js?v=10';
+import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=10';
+import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=10';
+import {importDialog} from './importer.js?v=10';
+import {renderExports} from './export-panel.js?v=10';
+import {exportReview} from './export-data.js?v=10';
+import {pruneFigureAssets} from './figures.js?v=10';
+import {Editor} from './editor.js?v=10';
+import {Library} from './library.js?v=10';
+import {review} from './metadata.js?v=10';
+import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=10';
 
 let current, assets=new Map(), pending=new Map(), generation=0, saved=0, saving=null, storageError=null, busy=false, opening=false;
-const editor=new Editor(()=>current,changed,showCitation);
+const editor=new Editor(()=>current,changed,showCitation,{
+  getAssets:()=>assets,
+  addAsset(asset){assets.set(asset.paperId,asset);pending.set(asset.paperId,asset);}
+});
 const lib=new Library(()=>current,()=>assets,changed,insertNote,openImport,{citePaper,attachPDF});
 const backupTimes=new Map();
 const backupKey=id=>'soyeon-backup-created-'+id;
@@ -57,9 +61,17 @@ function summaries(){
   $('#wordCount').textContent=p.paragraphs.length+'문단 · '+p.paragraphs.reduce((n,s)=>n+[...s.runs.map(r=>runText(r)||'').join('')].length,0)+'자';
   const r=$('#references');
   r.innerHTML=entries.length?'<ol class="refs-list">'+entries.map((d,i)=>'<li><span class="ref-num">'+refLabel(p,i+1)+'</span><span>'+reference(p,d,true)+'</span></li>').join('')+'</ol><button id="copyRefs" class="textbtn">'+icon('copy',15)+'참고문헌만 복사</button>':'<p class="reference-empty">원고에 인용한 순서대로 이곳에 모입니다.</p>';
+  const conflicts=refs.doiGroups.filter(group=>group.cited && group.conflict);
+  if(conflicts.length){
+    const choose=document.createElement('button');
+    choose.className='textbtn';choose.textContent='대표 서지정보 선택 필요 · '+conflicts.length+'건';
+    choose.onclick=()=>setStage('review');
+    r.prepend(choose);
+  }
   if($('#copyRefs'))$('#copyRefs').onclick=()=>copy('refs');
 }
 function changed(){
+  pruneFigureAssets(current,assets);
   current.updated=Date.now();generation++;summaries();saveStatus();
   flush().catch(()=>{});
 }
@@ -141,13 +153,14 @@ function stageUI(){
   $('#workArea').dataset.view=stage;$('#workArea').hidden=stage==='review';$('#checkPanel').hidden=stage!=='review';
   $('#resumeDraft').hidden=stage==='draft';
   $('#questionPanel').hidden=stage!=='evidence';$('#questionText').value=p.question;
-  if(stage==='review'){checks();renderExports($('#exportsPage'),p,editor.active,d=>review(d,()=>{changed();stageUI();},null,p,p.papers));}
+  if(stage==='review'){checks();renderExports($('#exportsPage'),p,editor.active,d=>review(d,()=>{changed();stageUI();},null,p,p.papers),changed,{openParagraph,assets});}
   else $('#exportsPage').replaceChildren();
 }
+function openParagraph(para){
+  current.activeSection=para.sectionId;setStage('draft');editor.active=para.id;editor.render();editor.place();
+}
 function checks(){
-  renderChecks($('#checks'),current,()=>{changed();},d=>review(d,()=>{changed();stageUI();},null,current,current.papers),para=>{
-    current.activeSection=para.sectionId;setStage('draft');editor.active=para.id;editor.render();editor.place();
-  });
+  renderChecks($('#checks'),current,()=>{changed();},d=>review(d,()=>{changed();stageUI();},null,current,current.papers),openParagraph);
 }
 function setStage(to){
   if(!Object.hasOwn(stages,to))return;
@@ -232,7 +245,9 @@ function showCitation(run,remove){
   const note=run.cite?current.notes.find(n=>n.id===run.cite):null;
   const paper=lib.paper(run.paperId||note?.paperId);
   const intact=paper && (!run.cite || note?.paperId===paper.id);
-  const box=modal('본문 인용','<p>'+esc(intact?(paper.meta.title||paper.filename||paper.meta.doi||paper.details.url):'인용 연결 확인 필요')+'</p>'+
+  const representative=intact?bibliography(current).keyPaper.get(paper.id):null;
+  const box=modal('본문 인용','<p>'+esc(intact?(representative.meta.title||representative.filename||representative.meta.doi||representative.details?.url):'인용 연결 확인 필요')+'</p>'+
+    (intact && representative.id!==paper.id?'<p class="small">인용한 원본 자료 · '+esc(paper.meta.title||paper.filename||paper.meta.doi)+'</p>':'')+
     (note?'<p>'+esc(note.quote||note.memo)+'</p><p class="small">'+esc([note.page?'PDF '+note.page+'쪽':'',note.label].filter(Boolean).join(' · '))+'</p>':'')+
     '<div class="actions"><button id="removeCite" class="outline danger-text">이 인용 빼기</button>'+(intact?'<button id="jump" class="primary">인용한 자료 열기</button>':'')+'</div>');
   if(intact)$('#jump',box).onclick=()=>{closeModal();if(matchMedia('(max-width: 800px)').matches)setStage('evidence');lib.open(paper.id,note?note.page:1,note);};
@@ -241,7 +256,7 @@ function showCitation(run,remove){
 async function copy(mode){
   if(!current)return;
   const review=exportReview(current);
-  if(review.broken.length || (mode!=='para' && review.partial.length)){exportDialog();return;}
+  if(review.broken.length || review.conflicts.length || (mode!=='para' && review.partial.length)){exportDialog();return;}
   const data=outputs(current,mode,editor.active);if(!data.text.trim()){toast('복사할 내용이 없습니다.');return;}
   try{await copyOutput(data);toast('서식을 포함해 복사했습니다.');}catch(e){toast(e.message,true);}
 }
@@ -274,7 +289,7 @@ $('#backupInput').onchange=e=>{const f=e.target.files[0];e.target.value='';resto
 $('#addPDF').onclick=()=>{if(gate())$('#fileInput').click();};$('#fileInput').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)openImport(files);};
 $('#addPara').onclick=()=>editor.add();$('#chooseCitation').onclick=chooseCitation;$('#copyPara').onclick=()=>copy('para');$('#copyAll').onclick=()=>copy('all');$('#export').onclick=exportDialog;
 window.addEventListener('beforeunload',e=>{if(saved<generation||busy){e.preventDefault();e.returnValue='';}});
-$('#homeButton').onclick=async()=>{if(!gate())return;try{await flush();lib.release();showScreen(false);history.replaceState(null,'',location.pathname+location.search);current=null;}catch(e){toast(e.message,true);}};
+$('#homeButton').onclick=async()=>{if(!gate())return;try{await flush();lib.release();editor.releaseFigureViews();showScreen(false);history.replaceState(null,'',location.pathname+location.search);current=null;}catch(e){toast(e.message,true);}};
 $('#newManuscript').onclick=createForm;$('#openManuscript').onclick=()=>projects().catch(e=>toast(e.message,true));
 $('#openExamples').onclick=()=>projects(true).catch(e=>toast(e.message,true));
 $('#addRecord').onclick=addRecord;$('#importPapers').onclick=openImport;
