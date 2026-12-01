@@ -7,11 +7,11 @@ import {makeBackup,readBackup,hashBytes} from './backup.js?v=4';
 import {inspectPDF} from './pdf.js?v=4';
 import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=4';
 import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=4';
-import {importDialog} from './importer.js?v=5';
-import {renderExports} from './export-panel.js?v=4';
-import {exportReview} from './export-data.js?v=4';
-import {Editor} from './editor.js?v=4';
-import {Library} from './library.js?v=5';
+import {importDialog} from './importer.js?v=6';
+import {renderExports} from './export-panel.js?v=5';
+import {exportReview} from './export-data.js?v=5';
+import {Editor} from './editor.js?v=5';
+import {Library} from './library.js?v=6';
 import {review} from './metadata.js?v=4';
 import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=4';
 

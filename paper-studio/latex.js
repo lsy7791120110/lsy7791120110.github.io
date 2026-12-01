@@ -1,5 +1,5 @@
 import {inlineCitations, normalizeDOI} from './model.js?v=4';
-import {bibKey, exportReview} from './export-data.js?v=4';
+import {bibKey, exportReview} from './export-data.js?v=5';
 
 const special = {
   '\\': '\\textbackslash{}', '{': '\\textbraceleft{}', '}': '\\textbraceright{}',
@@ -83,6 +83,7 @@ function bibEntry(paper) {
       url: fields.url, urldate: fields.urldate, doi: fields.doi
     };
   }
+  record.keywords = bibText(paper.reading?.keywords ?? details.keywords ?? '');
   const lines = Object.entries(record).filter(([, value]) => value)
     .map(([name, value]) => `  ${name} = {${value}}`);
   return `@${type}{${bibKey(paper)},\n${lines.join(',\n')}\n}`;
@@ -123,7 +124,7 @@ function manuscriptBody(project, keys, numbers) {
 }
 // The driver travels inside the .tex file, so two files suffice on Overleaf.
 // It uses BibTeX's name parser and processes entries in citation order.
-const bibliographyStyle = String.raw`\begin{filecontents*}[overwrite]{soyeon-acs.bst}
+const bibliographyStyle = brackets => String.raw`\begin{filecontents*}[overwrite]{soyeon-acs.bst}
 ENTRY { author title journal shortjournal year volume number pages eid doi organization institution
         type school country clause version issued effective url urldate } {} {}
 INTEGERS { total person }
@@ -141,7 +142,7 @@ FUNCTION {bold} { value duplicate$ empty$ 'skip$ { "\textbf{" swap$ * "}" * } if
 FUNCTION {authors} {
   "" 'names := #1 'person :=
   { person author value num.names$ #1 + < }
-  { names author person "{vv~}{ll}{,~f.}{,~jj}" format.name$ "; " join 'names :=
+  { names author person "${brackets?'{vv~}{ll}{,~jj}{,~ff}':'{vv~}{ll}{,~f.}{,~jj}'}" format.name$ "; " join 'names :=
     person #1 + 'person := }
   while$
   names
@@ -158,8 +159,9 @@ FUNCTION {article} {
   begin.item
   authors add.period$
   title value add.period$ " " join
-  shortjournal empty$ { journal } { shortjournal } if$ italic year bold " " join
-  volume italic
+  ${brackets ? 'journal empty$ { shortjournal } { journal } if$ value year value ", " join' :
+    'shortjournal empty$ { journal } { shortjournal } if$ italic year bold " " join'}
+  volume ${brackets?'value':'italic'}
   number empty$ { "" } { "(" number * ")" * } if$ " " join
   ", " join
   pages empty$ { eid value } { pages } if$ ", " join add.period$
@@ -217,7 +219,7 @@ export function latexFiles(project) {
   const brackets=project.style==='numeric-brackets';
   const manuscript = String.raw`% !TeX program = xelatex
 % Compile with XeLaTeX, BibTeX, XeLaTeX, XeLaTeX (or latexmk -xelatex).
-${entries.length ? bibliographyStyle : ''}\documentclass[11pt]{article}
+${entries.length ? bibliographyStyle(brackets) : ''}\documentclass[11pt]{article}
 \usepackage{fontspec}
 \setmainfont{Noto Serif CJK KR}[ItalicFeatures={FakeSlant=0.15},ItalicFont={Noto Serif CJK KR}]
 \XeTeXlinebreaklocale "ko"

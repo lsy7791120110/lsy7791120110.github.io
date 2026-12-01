@@ -200,3 +200,8 @@
 .reference-export small{display:block}
 .doc-title,.doc-card .tag,.doc-card .source-link{overflow-wrap:anywhere;max-width:100%}
 #referenceMore{margin-top:.65rem}
+.file-menu .backup-help { width: min(250px, 72vw); padding: 5px 8px; margin: 0; }
+.reference-tools { margin-inline: 16px; }
+.reference-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
+#referenceTotal { grid-column: 1 / -1; }
+.doc-card .row > div, .doc-card li, .viewer-head strong { min-width: 0; overflow-wrap: anywhere; }

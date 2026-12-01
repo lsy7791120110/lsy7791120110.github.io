@@ -13,7 +13,7 @@ function citationIssue(run, papers, notes) {
   return papers.has(run.paperId) ? '' : '연결된 문헌이 없음';
 }
 
-function reviewFields(paper) {
+export function reviewFields(paper) {
   const m=paper.meta || {}, d=paper.details || {};
   const fields=paper.kind==='thesis'
     ? [[m.title,'제목'],[m.authors,'저자'],[d.university || d.agency,'학위 수여기관'],[m.year,'연도'],[d.degree,'학위 종류'],[d.url || m.doi,'공식 원문 URL·DOI']]
@@ -38,7 +38,7 @@ export function exportReview(project,scope='cited') {
     }
   }
   const {entries:cited,keyPaper,numbers}=bibliography(project);
-  const entries=scope==='all' ? [...new Set(project.papers.map(p=>keyPaper.get(p.id)))] : cited;
+  const entries=scope==='all' ? project.papers.slice() : cited;
   const partial=entries.map(paper=>({paper,fields:reviewFields(paper),unconfirmed:!paper.confirmed}))
     .filter(row=>row.unconfirmed || row.fields.length);
   return {entries,keyPaper,numbers,broken,partial};

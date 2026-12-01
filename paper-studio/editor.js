@@ -194,6 +194,7 @@ export class Editor {
     this.range=null;this.root.dataset.style=p.style;
     this.root.innerHTML=visible.map((x,i)=>'<div class="para'+(x.id===this.active?' active':'')+'" data-id="'+esc(x.id)+'"><div class="para-top"><span>문단 '+(i+1)+'</span><div class="para-actions"><select data-relocate class="kind-select" aria-label="문단을 다른 절로 이동"><option value="'+esc(x.sectionId)+'">절 이동</option>'+p.sections.filter(s=>s.id!==x.sectionId).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join('')+'</select>'+(visible.length>1?'<button data-move="-1" aria-label="문단 위로" '+(i===0?'disabled':'')+'>'+icon('up')+'</button><button data-move="1" aria-label="문단 아래로" '+(i===visible.length-1?'disabled':'')+'>'+icon('down')+'</button><button data-delete aria-label="문단 삭제">'+icon('trash')+'</button>':'')+'</div></div><div class="edit" data-role="'+esc(x.role||'body')+'" role="textbox" aria-label="문단 '+(i+1)+' 본문" aria-multiline="true" contenteditable="true" spellcheck="false" data-placeholder="여기에 원고를 작성하세요.">'+runsHTML(x.runs,numbers,p.style)+'</div></div>').join('');
     this.roleSelect.value=this.model()?.role || 'body';
+    this.renumber(numbers);
     if(selection && prev===this.active)this.range=makeRange(this.editable(),selection);
   }
   select(start,end=start) {
@@ -256,7 +257,11 @@ export class Editor {
     $$('.cite',this.root).forEach(x=>{
       const n=numbers.get(citationKey(nodeRun(x)));
       x.classList.toggle('broken-cite',!n);
-      const label=!n?'인용 연결 끊김':style==='numeric-brackets'?'['+n+']':String(n);
+      let label=n ? String(n) : '인용 연결 끊김';
+      if(n && style==='numeric-brackets'){
+        const adjacent=other=>other?.classList?.contains('cite') && numbers.has(citationKey(nodeRun(other)));
+        label=(adjacent(x.previousSibling)?', ':'[')+n+(adjacent(x.nextSibling)?'':']');
+      }
       if(x.textContent!==label)x.textContent=label;
     });
   }

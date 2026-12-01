@@ -2,9 +2,11 @@ import {clean,doiKey,fields,normalizeDOI,uid,validDOI} from './model.js?v=4';
 import {webURL} from './project.js?v=4';
 import {lookupDOI} from './crossref.js?v=4';
 import {parseImportText} from './bib-import.js?v=4';
-import {isRIS,readRIS} from './ris.js?v=1';
+import {isRIS,readRIS} from './ris.js?v=2';
 import {hashBytes} from './backup.js?v=4';
 import {inspectPDF} from './pdf.js?v=4';
+import {duplicateHints} from './duplicates.js';
+import {reviewFields} from './export-data.js?v=5';
 import {documentKinds} from './templates.js?v=4';
 import {fieldNames} from './metadata.js?v=4';
 import {readingFields,bindReading,readReading} from './reading.js?v=4';
@@ -28,6 +30,23 @@ function plainSource(raw) {
   }
   return {doi:'',url:''};
 }
+function importCandidates(text) {
+  if(!isRIS(text))return parseImportText(text);
+  const rows=[];
+  let chunk=[],ris=false;
+  const flush=()=>{
+    const value=chunk.join('\n').trim();
+    if(value)rows.push(...(ris ? readRIS(value) : parseImportText(value)));
+    chunk=[];
+  };
+  for(const line of text.replace(/^\uFEFF/,'').split(/\r\n?|\n/)){
+    if(/^TY {2}-/.test(line)){flush();ris=true;}
+    chunk.push(line);
+    if(ris && /^ER {2}-/.test(line)){flush();ris=false;}
+  }
+  flush();
+  return rows;
+}
 function rowFrom(candidate) {
   const plain=plainSource(candidate.raw);
   const meta={...emptyMeta(),...candidate.meta};
@@ -49,7 +68,8 @@ async function pdfRow(file,tick) {
 function markDuplicates(rows,project) {
   const dois=new Map(),hashes=new Set(),links=new Set(),bibInputs=new Set();
   const bibKey=d=>!doiKey(d.meta.doi) && (/^@\w+\s*[({]/.test(d.importRaw||'') || isRIS(d.importRaw||'')) && d.importRaw.trim().replace(/\s+/g,' ');
-  const urlKey=d=>!doiKey(d.meta.doi) && !d.hasPDF && webURL(d.details?.url)?.replace(/#.*$/,'');
+  const urlKey=d=>!doiKey(d.meta.doi) && !d.hasPDF && !(isRIS(d.importRaw||'') || /^@/.test(d.importRaw||'')) &&
+    webURL(d.details?.url)?.replace(/#.*$/,'');
   for(const d of project.papers){if(doiKey(d.meta.doi))dois.set(doiKey(d.meta.doi),'프로젝트에 등록된 DOI');if(d.hash)hashes.add(d.hash);if(urlKey(d))links.add(urlKey(d));if(bibKey(d))bibInputs.add(bibKey(d));}
   for(const r of rows){
     const d=r.paper,key=doiKey(d.meta.doi),url=urlKey(d),bib=bibKey(d);
@@ -63,8 +83,7 @@ function status(r){
   if(r.duplicate)return '중복';
   const m=r.paper.meta;
   if(r.error || !m.title || !(r.lookup||r.manual))return '확인 필요';
-  const essentials=r.paper.kind==='article'?[m.authors,m.journal,m.year]:[r.paper.details.agency,r.paper.details.url,m.year||r.paper.details.issued||r.paper.details.version];
-  return essentials.every(Boolean)?'추가 가능':'확인 필요';
+  return reviewFields(r.paper).length?'확인 필요':'추가 가능';
 }
 function metadataInputs(row){
   const d=row.paper;
@@ -84,8 +103,9 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
     '<div class="preview-action"><button class="primary" id="previewImport">'+icon('list')+'미리보기 · DOI 조회</button><small>조회할 때 DOI만 Crossref에 보냅니다.</small></div>'+
     '<p id="importProgress" role="status" class="small"></p><div id="importRows"></div><div id="batchButtons" hidden><p class="small">인용할 위치를 지정하지 않았다면 현재 문단 끝에 넣습니다.</p><div class="actions"><button class="outline" id="saveImport">선택한 항목 저장</button><button class="primary" id="citeImport">저장하고 현재 커서에 인용</button></div></div>');
   const area=$('#importText',box), files=$('#importPDFs',box), list=$('#importRows',box), buttons=$('#batchButtons',box),progress=$('#importProgress',box),preview=$('#previewImport',box);
+  const risFile=file=>/\.ris$/i.test(file.name)||file.type==='application/x-research-info-systems';
   if(initialFiles.length){
-    const transfer=new DataTransfer();for(const file of initialFiles)transfer.items.add(file);
+    const transfer=new DataTransfer();for(const file of initialFiles.filter(f=>!risFile(f)))transfer.items.add(file);
     files.files=transfer.files;
   }
   let rows=[],run=0,controller=null,committing=false;
@@ -94,23 +114,31 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
   $('#modal').addEventListener('close',()=>{if(!box.contains(area)||!$('#modal').open)stop();},{once:true});
   function invalidate(){stop();rows=[];list.replaceChildren();buttons.hidden=true;preview.disabled=false;progress.textContent='';saveDraft(area.value);}
   area.oninput=invalidate;files.onchange=invalidate;
-  $('#importRIS',box).onchange=async event=>{
-    const file=event.target.files[0];event.target.value='';
-    if(!file)return;
+  async function readFiles(input){
+    if(!input.length)return;
     try{
-      if(file.size>5000000)throw Error('RIS 파일은 5MB 이하로 나눠 주세요.');
-      const source=await file.text();
+      const sources=[];
+      for(const file of input){
+        if(file.size>5000000)throw Error('RIS 파일은 5MB 이하로 나눠 주세요.');
+        const text=await file.text();
+        if(!isRIS(text))throw Error('RIS 형식을 확인하세요. EndNote에서 RefMan (RIS)으로 내보내면 됩니다.');
+        sources.push(text.trim());
+      }
       if(!box.contains(area)||!$('#modal').open)return;
-      if(!isRIS(source))throw Error('RIS 형식을 확인하세요. EndNote에서 RefMan (RIS)으로 내보내면 됩니다.');
-      if(area.value.trim()&&!isRIS(area.value))throw Error('입력한 DOI 또는 BibTeX를 먼저 처리한 뒤 RIS를 가져오세요.');
-      area.value=[area.value.trim(),source.trim()].filter(Boolean).join('\n\n');invalidate();
+      area.value=[area.value.trim(),...sources].filter(Boolean).join('\n\n');invalidate();
       progress.textContent='RIS를 불러왔습니다. 미리보기에서 저장할 문헌을 확인하세요.';
     }catch(error){if(box.contains(area)&&$('#modal').open)progress.textContent=error.message;}
+  }
+  $('#importRIS',box).onchange=event=>{
+    const input=Array.from(event.target.files);
+    event.target.value='';readFiles(input);
   };
+  readFiles(initialFiles.filter(risFile));
 
   $('#copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText(aiPrompt);toast('AI에 요청할 문구를 복사했습니다.');}catch{area.insertAdjacentHTML('beforebegin','<p class="notice">'+esc(aiPrompt)+'</p>');}};
   function update(){
     markDuplicates(rows,project);
+    const hints=duplicateHints([...project.papers,...rows.map(row=>row.paper)]);
     const totals={'추가 가능':0,'중복':0,'확인 필요':0};
     const chosen=rows.filter(r=>r.selected&&!r.duplicate&&!r.blocked);
     for(const [i,r] of rows.entries()){
@@ -120,7 +148,9 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
       $('[data-title]',el).textContent=r.paper.meta.title || r.paper.meta.doi || r.paper.details.url || r.raw;
       const m=r.paper.meta;
       $('[data-byline]',el).textContent=[m.authors||r.paper.details.agency,m.journal,m.year,[m.volume,m.issue && '('+m.issue+')'].filter(Boolean).join(' '),m.pages||m.articleNumber,m.doi].filter(Boolean).join(' · ');
-      $('[data-message]',el).textContent=r.duplicate || r.message || (label==='확인 필요'?'입력을 보존했습니다. 서지정보를 펼쳐 직접 보완할 수 있습니다.':'');
+      const similar=hints.get(r.paper.id)?.similar || [];
+      const message=r.duplicate || r.message || (label==='확인 필요'?'서지정보를 펼쳐 원문과 대조하세요.':'');
+      $('[data-message]',el).textContent=[message,similar.length?'병합 후보 · '+similar.map(p=>p.meta.title).join(' / ')+' (각 자료로 보존)':''].filter(Boolean).join(' · ');
       const check=$('[name=saveItem]',el),cite=$('[name=citeItem]',el);check.disabled=!!r.duplicate||!!r.blocked;check.checked=!check.disabled&&r.selected;
       cite.disabled=!check.checked;cite.checked=!cite.disabled&&r.cite;
     }
@@ -147,8 +177,7 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
   preview.onclick=async()=>{
     stop();const seq=run;controller=new AbortController();
     const selectedFiles=[...files.files],text=area.value.replace(/^\s*```(?:bib(?:tex)?|text|markdown|ris)?\s*$/gim,'');
-    const ris=isRIS(text);
-    rows=(ris?readRIS(text):parseImportText(text)).map(rowFrom);buttons.hidden=true;list.replaceChildren();
+    rows=importCandidates(text).map(rowFrom);buttons.hidden=true;list.replaceChildren();
     if(!rows.length&&!selectedFiles.length){progress.textContent='DOI·공식 링크·BibTeX를 붙여넣거나 PDF를 선택하세요.';return;}
     preview.disabled=true;
     try{
@@ -165,14 +194,14 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
         try{
           const data=await lookupDOI(doi,controller.signal);
           if(!valid(seq))return;
-          if(r.paper.meta.title && data.title && clean(r.paper.meta.title)!==clean(data.title)){
-            r.error=true;r.message='입력 제목과 DOI 제목이 다릅니다. DOI 쪽 제목은 “'+data.title+'”입니다. 원문과 대조하세요.';
-          }else{
-            const conflicts=ris && ['authors','journal','year','volume','issue','pages','articleNumber'].some(k=>r.paper.meta[k] && data[k] && clean(r.paper.meta[k])!==clean(data[k]));
-            for(const [k,v] of Object.entries(data))if(v&&(!ris||!r.paper.meta[k]))r.paper.meta[k]=v;
-            r.lookup=!conflicts;
-            if(conflicts)r.message='RIS와 Crossref의 서지정보가 일부 다릅니다. 기존 값을 보존했으니 원문과 대조하세요.';
+          const conflicts=Object.keys(data).filter(k=>k!=='doi' && r.paper.meta[k] && data[k] && clean(r.paper.meta[k])!==clean(data[k]));
+          if(!conflicts.includes('title')){
+            for(const [k,v] of Object.entries(data))if(v && !r.paper.meta[k])r.paper.meta[k]=v;
           }
+          const unsupported=Object.keys(data).filter(k=>k!=='doi' && r.paper.meta[k] && !data[k]);
+          r.lookup=!conflicts.length && !unsupported.length;
+          if(unsupported.length)r.message='Crossref에서 확인하지 못한 항목 · '+unsupported.map(k=>fieldNames[k]).join(', ');
+          if(conflicts.length)r.message='입력과 Crossref가 다릅니다. 기존 값을 보존했습니다. '+conflicts.map(k=>fieldNames[k]+' · '+data[k]).join(' / ');
         }catch{if(!valid(seq))return;r.error=true;r.message='DOI 조회 실패 · 입력은 보존했습니다. 직접 입력하거나 확인 필요 상태로 저장하세요.';}
       }
       if(!valid(seq))return;
@@ -189,7 +218,7 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
     for(const r of chosen){
       r.paper.reading=readReading(list.children[rows.indexOf(r)]);r.paper.meta.doi=normalizeDOI(r.paper.meta.doi);
       if(r.paper.meta.doi&&!validDOI(r.paper.meta.doi)){r.paper.meta.doi='';r.error=true;r.manual=false;}
-      r.paper.confirmed=!r.error&&(r.manual||r.lookup);
+      r.paper.confirmed=status(r)==='추가 가능';
     }
     committing=true;update();closeModal();
     try{await save(chosen,withCitations?chosen.filter(r=>r.cite).map(r=>r.paper):[],remaining);}

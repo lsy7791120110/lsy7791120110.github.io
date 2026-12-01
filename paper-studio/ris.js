@@ -1,3 +1,4 @@
+import {webURL} from './project.js?v=4';
 const types={article:'JOUR',report:'RPRT',guideline:'RPRT',thesis:'THES',law:'STAT',dataset:'DATA'};
 const reverse={JOUR:'article',JFULL:'article',EJOUR:'article',RPRT:'report',THES:'thesis',STAT:'law',DATA:'dataset',ELEC:'report',WEB:'report',PAT:'report',BOOK:'report'};
 export const isRIS=text=>/^\s*TY {2}-/m.test(text);
@@ -9,14 +10,18 @@ export function readRIS(text){
     const first=(...keys)=>keys.map(k=>data[k]?.[0]).find(Boolean)||'';
     const all=(...keys)=>keys.flatMap(k=>data[k]||[]).filter(Boolean);
     const start=first('SP'),end=first('EP');
-    const notes=all('N1');const nativeKind=notes.find(n=>n.startsWith('Paper Studio kind: '))?.slice(19);
+    const notes=all('N1');
+    const annotation=prefix=>notes.find(n=>n.startsWith(prefix))?.slice(prefix.length) || '';
+    const nativeKind=annotation('Paper Studio kind: ');
     const kind=Object.hasOwn(types,nativeKind)?nativeKind:reverse[first('TY')]||'article';
     rows.push({raw:raw.join('\n'),kind,meta:{
       title:first('TI','T1','CT'),authors:(all('AU').length?all('AU'):all('A1')).join('; '),
       journal:first('JO','JF','T2'),shortJournal:first('JA','J2'),year:first('PY','Y1','DA').match(/\b\d{4}\b/)?.[0]||'',
       doi:first('DO'),volume:first('VL'),issue:first('IS'),pages:start&&end?start+'–'+end:start||end,
-      articleNumber:notes.find(n=>n.startsWith('Article number: '))?.slice(16)||''
-    },details:{url:first('UR','L1'),agency:first('PB'),keywords:all('KW').join(', '),version:notes.find(n=>n.startsWith('Version: '))?.slice(9)||''},
+      articleNumber:first('C7')||annotation('Article number: ')
+    },details:{url:webURL(first('UR'))||webURL(first('L1'))||'',agency:first('PB'),keywords:all('KW').join(', '),
+      version:annotation('Version: ')||first('ET'),degree:kind==='thesis'?first('M3'):'',accessed:first('Y2'),
+      country:annotation('Jurisdiction: '),issued:annotation('Issued: '),effective:annotation('Effective: '),clause:annotation('Clause: ')},
     error:incomplete?'RIS 레코드에 종료 표시가 없습니다. 원본과 대조하세요.':''});
     data=null;raw=[];active='';
   }
@@ -39,12 +44,17 @@ export function writeRIS(papers){
     for(const a of String(m.authors||'').split(/\s*;\s*|\n/))add('AU',a);
     add('JO',m.journal);add('JA',m.shortJournal);add('PY',m.year);
     add('VL',m.volume);add('IS',m.issue);
-    const [s,e]=String(m.pages||'').split(/\s*[-–—]\s*/);add('SP',e?s:m.pages);add('EP',e);
-    add('DO',m.doi);add('UR',d.url);add('PB',d.agency);
-    if(m.articleNumber)add('N1','Article number: '+m.articleNumber);
+    const range=String(m.pages||'').match(/^([A-Za-z]*\d+)\s*[-–—]\s*([A-Za-z]*\d+)$/);
+    add('SP',range?range[1]:m.pages);if(range)add('EP',range[2]);
+    add('DO',m.doi);add('UR',webURL(d.url));add('PB',d.university||d.agency);add('Y2',d.accessed);
+    if(p.kind==='thesis')add('M3',d.degree);
+    for(const [key,prefix] of [['country','Jurisdiction'],['issued','Issued'],['effective','Effective'],['clause','Clause']]){
+      if(d[key])add('N1',prefix+': '+d[key]);
+    }
+    add('C7',m.articleNumber);
     if(d.version)add('N1','Version: '+d.version);
     if(p.kind)add('N1','Paper Studio kind: '+p.kind);
-    for(const k of String(p.reading?.keywords||d.keywords||'').split(/[,;\n]/))add('KW',k);
+    for(const k of String(p.reading?.keywords??d.keywords??'').split(/[,;\n]/))add('KW',k);
     return [...lines,'ER  - '].join('\r\n');
   }).join('\r\n\r\n')+(papers.length?'\r\n':'');
 }

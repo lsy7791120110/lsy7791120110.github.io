@@ -1,5 +1,6 @@
-import {exportReview} from './export-data.js?v=4';
-import {bibFile,latexFiles} from './latex.js?v=4';
+import {exportRIS} from './library-tools.js?v=2';
+import {exportReview} from './export-data.js?v=5';
+import {bibFile,latexFiles} from './latex.js?v=5';
 import {outputs,reference,refLabel,referenceOutput,styles,copyOutput} from './format.js?v=4';
 import {zipSync,strToU8} from './vendor/fflate.js';
 import {$,$$,esc,icon,safeName,download,toast} from './ui.js?v=4';
@@ -10,7 +11,7 @@ export function renderExports(host,p,activeParagraph,editPaper){
     '<div class="format-row"><span class="format-icon">'+icon('paper',22)+'</span><div><strong>Word</strong><small>원본 서식으로 붙여넣기</small></div><button class="primary" data-copy="all" aria-label="Word용 본문과 참고문헌 서식 복사">'+icon('copy',15)+'서식 복사</button></div>'+
     '<div class="format-row"><span class="format-icon">'+icon('code',22)+'</span><div><strong>LaTeX</strong><small>manuscript.tex · references.bib</small></div><button class="outline" id="tex">'+icon('download',15)+'ZIP 받기</button></div></section>'+
     '<section class="export-card"><h3>참고문헌만</h3><label class="field">내보낼 범위<select name="exportScope"><option value="cited">본문에 인용한 문헌만</option><option value="all">프로젝트 라이브러리 전체</option></select></label>'+
-    '<div class="btnrow"><button class="outline" data-copy="refs">'+icon('copy',15)+'참고문헌만 복사</button><button class="outline" id="bib">'+icon('download',15)+'.bib 받기</button></div></section></div>'+
+    '<div class="btnrow"><button class="outline" data-copy="refs">'+icon('copy',15)+'참고문헌만 복사</button><button class="outline" id="bib">'+icon('download',15)+'.bib 받기</button><button class="outline" id="ris">'+icon('download',15)+'.ris 받기</button></div><p class="small">RIS와 BibTeX는 서지정보를 내보냅니다. 원고·PDF·메모까지 옮기려면 파일 메뉴에서 프로젝트를 백업하세요.</p></section></div>'+
     '<section class="export-card export-preview"><div class="ref-head"><h3>참고문헌 미리보기</h3><span class="tag">'+esc(styles[p.style].name)+'</span></div><div data-report aria-live="polite"></div><ol class="refs-list" data-ref-preview></ol></section></div>';
   const scope=$('[name=exportScope]',host),report=$('[data-report]',host);
   function refresh(){
@@ -25,7 +26,7 @@ export function renderExports(host,p,activeParagraph,editPaper){
     $$('[data-review-id]',report).forEach(b=>b.onclick=()=>editPaper(p.papers.find(d=>d.id===b.dataset.reviewId)));
     $('[data-copy=all]',host).disabled=!!info.broken.length;
     $('#tex',host).disabled=!!info.broken.length;
-    for(const btn of [$('#bib',host),$('[data-copy=refs]',host)])btn.disabled=!info.entries.length||(scope.value==='cited'&&!!info.broken.length);
+    for(const btn of [$('#ris',host),$('#bib',host),$('[data-copy=refs]',host)])btn.disabled=!info.entries.length||(scope.value==='cited'&&!!info.broken.length);
   }
   scope.onchange=refresh;refresh();
   $$('[data-copy]',host).forEach(b=>b.onclick=async()=>{
@@ -34,6 +35,7 @@ export function renderExports(host,p,activeParagraph,editPaper){
     if(!data.text.trim()){toast('복사할 내용이 없습니다.');return;}
     try{await copyOutput(data);toast('서식을 포함해 복사했습니다.');}catch(e){toast(e.message,true);}
   });
+  $('#ris',host).onclick=()=>exportRIS(p,scope.value);
   $('#bib',host).onclick=()=>{
     try{download(new Blob([bibFile(p,scope.value)],{type:'application/x-bibtex;charset=utf-8'}),scope.value==='all'?'library.bib':'references.bib');}catch(e){toast(e.message,true);}
   };

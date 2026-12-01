@@ -1,21 +1,34 @@
 import {bibliography} from './model.js?v=4';
-import {writeRIS} from './ris.js?v=1';
+import {writeRIS} from './ris.js?v=2';
+import {reviewFields,exportReview} from './export-data.js?v=5';
 import {download,safeName,toast} from './ui.js?v=4';
-const fold=v=>String(v||'').normalize('NFKC').toLocaleLowerCase();
-export const keywords=paper=>[...new Set(String(paper.reading?.keywords||paper.details?.keywords||'').split(/[,;\n]/).map(v=>v.trim()).filter(Boolean))];
-export const citedIDs=p=>{const {entries,keyPaper}=bibliography(p),used=new Set(entries.map(d=>d.id));return new Set(p.papers.filter(d=>used.has(keyPaper.get(d.id)?.id)).map(d=>d.id));};
-export function filtered(project,{query='',scope='',tag=''}={}){
-  const terms=fold(query).trim().split(/\s+/).filter(Boolean), cited=citedIDs(project);
-  return project.papers.filter(d=>{
-    if(scope==='cited'&&!cited.has(d.id)||scope==='uncited'&&cited.has(d.id)||scope==='review'&&d.confirmed||scope==='pdf'&&d.hasPDF===false)return false;
-    if(tag&&!keywords(d).some(k=>fold(k)===tag))return false;
-    const hay=fold([d.meta.title,d.meta.authors,d.meta.journal,d.meta.doi,d.meta.year,d.details?.agency,d.filename,...keywords(d)].join(' '));
-    return terms.every(t=>hay.includes(t));
+
+const fold = value => String(value || '').normalize('NFKC').toLocaleLowerCase();
+export const keywords = paper => [...new Set(String(paper.reading?.keywords ?? paper.details?.keywords ?? '')
+  .split(/[,;\n]/).map(value => value.trim()).filter(Boolean))];
+export const needsReview = paper => !paper.confirmed || reviewFields(paper).length > 0;
+
+export function filtered(project, {query='', scope='', tag='', attachment=''}={}) {
+  const terms = fold(query).trim().split(/\s+/).filter(Boolean);
+  const {entries,keyPaper} = bibliography(project);
+  const cited = new Set(entries.map(d => d.id));
+  return project.papers.filter(d => {
+    const used = cited.has(keyPaper.get(d.id).id);
+    if (scope === 'cited' && !used || scope === 'uncited' && used) return false;
+    if (scope === 'review' && !needsReview(d)) return false;
+    if (attachment === 'yes' && d.hasPDF === false || attachment === 'no' && d.hasPDF !== false) return false;
+    const tags = keywords(d);
+    if (tag && !tags.some(k => fold(k) === tag)) return false;
+    const haystack = fold([d.meta.title,d.meta.authors,d.meta.journal,d.meta.doi,d.meta.year,d.details?.agency,d.filename,...tags].join(' '));
+    return terms.every(term => haystack.includes(term));
   });
 }
-export function exportRIS(project,scope){
-  const records=scope==='cited'?bibliography(project).entries:project.papers;
-  if(!records.length){toast('내보낼 참고문헌이 없습니다.');return;}
-  download(new Blob([writeRIS(records)],{type:'application/x-research-info-systems;charset=utf-8'}),safeName(project.name)+(scope==='cited'?'-인용문헌':'-전체문헌')+'.ris');
-  toast('현재 프로젝트의 RIS '+records.length+'건을 내보냈습니다.');
+
+export function exportRIS(project,scope) {
+  const {entries,broken} = exportReview(project,scope);
+  if (scope === 'cited' && broken.length) { toast('끊긴 인용을 수정한 뒤 내보내세요.',true); return; }
+  if (!entries.length) { toast('내보낼 참고문헌이 없습니다.'); return; }
+  const suffix = scope === 'cited' ? '-인용문헌' : '-전체문헌';
+  download(new Blob([writeRIS(entries)],{type:'application/x-research-info-systems;charset=utf-8'}),safeName(project.name)+suffix+'.ris');
+  toast('현재 프로젝트의 RIS '+entries.length+'건을 내보냈습니다.');
 }
