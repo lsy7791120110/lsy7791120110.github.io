@@ -4,7 +4,7 @@
 .section-tools .textbtn { padding: 2px 3px; font-size: .8125rem; }
 #sectionQuestion { margin: 3px 0 0; font-size: .85rem; color: var(--muted); }
 .toolbar, .draft-format, .draft-format label, .draft-format [role="group"], .editor-foot, .para-top, .para-actions, .export-bar { display: flex; align-items: center; }
-.toolbar { justify-content: space-between; flex-wrap: wrap; gap: 3px 6px; padding: 6px 18px; border-block: 1px solid var(--line); background: var(--lilac-surface); }
+.toolbar { justify-content: space-between; flex-wrap: wrap; gap: 3px 6px; padding: 6px 18px; border-block: 1px solid var(--line); background: var(--wash); }
 .draft-format { gap: 8px; }
 .draft-format label { gap: 5px; color: var(--muted); font-size: .8125rem; }
 .draft-format select { width: auto; padding: 3px 24px 3px 7px; font-size: .8125rem; }
