@@ -1,17 +1,24 @@
-import {mountTextLayer} from './selection.js';
-import {documentKinds} from './templates.js';
-import {webURL} from './project.js';
-import {$,$$,esc,icon,modal,closeModal,toast} from './ui.js';
-import {searchPages,openPDF} from './pdf.js';
-import {uid} from './model.js';
-import {review} from './metadata.js';
+import {mountTextLayer} from './selection.js?v=3';
+import {documentKinds} from './templates.js?v=3';
+import {webURL} from './project.js?v=3';
+import {$,$$,esc,icon,modal,closeModal,toast} from './ui.js?v=3';
+import {searchPages,openPDF} from './pdf.js?v=3';
+import {uid, bibliography, normalizeDOI, validDOI} from './model.js?v=3';
+import {readingFields, bindReading, readReading, firstReadingPage} from './reading.js?v=3';
+import {review} from './metadata.js?v=3';
 const blank=(ico,title,msg)=>'<div class="empty">'+icon(ico,30)+'<strong>'+title+'</strong>'+msg+'</div>';
-const title=d=>d.meta.title||d.filename||'제목 미입력';
+function sourceURL(d) {
+  const url = webURL(d.details?.url);
+  if (url) return url;
+  const doi = normalizeDOI(d.meta.doi || '');
+  return validDOI(doi) ? 'https://doi.org/' + doi : '';
+}
+const title=d=>d.meta.title || d.filename || d.meta.doi || d.details?.url || '제목 확인 필요';
 const sourceAt=n=>n.page>0?'PDF '+n.page+'쪽':'등록한 원문';
 const edition=d=>[d.details?.version,d.meta.year].filter(Boolean).join(' · ');
 export class Library {
-  constructor(get,assets,onChange,cite,upload) {
-    this.get=get;this.assets=assets;this.onChange=onChange;this.cite=cite;this.upload=upload;
+  constructor(get,assets,onChange,cite,upload,actions) {
+    this.get=get;this.assets=assets;this.onChange=onChange;this.cite=cite;this.upload=upload;this.actions=actions;
     this.body=$('#libraryBody');this.ticket=0;
     $$('.tabs [data-tab]').forEach(b=>b.onclick=()=>{this.switch(b.dataset.tab);});
     this.body.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();this.body.classList.add('dragging');}});
@@ -25,7 +32,11 @@ export class Library {
   switch(tab){this.release();this.tab=tab;this.view=null;this.render();if(tab==='search')$('#query')?.focus();}
   paper(id){return this.get().papers.find(d=>d.id===id);}
   open(paperId,page=1,origin=null) {
-    if(this.paper(paperId)?.hasPDF===false){this.linked(paperId,origin);return;}
+    const paper=this.paper(paperId);
+    if(!paper){toast('연결된 문헌을 찾을 수 없습니다.',true);return;}
+    if(paper.hasPDF===false || (origin && page===0)){this.linked(paperId,origin);return;}
+    const last=this.assets().get(paperId)?.pages.length || 0;
+    if(!Number.isInteger(page) || page<1 || page>last){toast('연결된 PDF 쪽을 확인하세요.',true);return;}
     if(this.pdfId!==paperId)this.release();
     this.view={paperId,page,origin,zoom:this.view?.zoom||1};this.render();
   }
@@ -39,13 +50,101 @@ export class Library {
   }
   list() {
     const p=this.get(), progress=this.progress?'<p class="busy" role="status">'+esc(this.progress)+'</p>':'';
-    if(!p.papers.length){this.body.innerHTML=progress+'<button class="drop" id="dropzone"><span class="paper-tiles" aria-hidden="true"><b>PDF</b></span><strong>참고할 PDF를 추가하세요</strong><small>파일을 끌어다 놓거나 눌러서 선택하세요</small></button><div class="step-guide"><strong>'+icon('search',16)+'원문에서 근거 찾기</strong><p>PDF를 추가하면 구절을 검색하고, 해당 쪽을 열어 원고에 인용할 수 있습니다.</p></div>';
-      $('#dropzone').onclick=()=>$('#fileInput').click();return;}
-    this.body.innerHTML=progress+'<div class="result-count">참고 자료 '+p.papers.length+'건</div><div class="scroll-results">'+p.papers.map(d=>{
-      const pages=this.assets().get(d.id)?.pages||[];
-      return '<article class="doc-card" data-paper="'+esc(d.id)+'"><div class="row"><span class="paper-icon">'+icon('paper',21)+'</span><div><button class="doc-title">'+esc(title(d))+'</button><div class="small">'+esc([d.meta.authors||d.details?.agency,d.details?.version,d.meta.year].filter(Boolean).join(' · ')||d.filename)+'</div></div></div><div class="btnrow"><span class="tag">'+esc(d.hasPDF===false?documentKinds[d.kind]:('PDF '+pages.length+'쪽'))+'</span>'+(pages.some(pg=>pg.review)?'<span class="badge-warn">원문 확인 필요</span>':'')+'<button class="textbtn metadata">'+icon('settings',15)+(d.confirmed?'서지정보 편집':'서지 후보 검토')+'</button></div></article>';
-    }).join('')+'</div>';
-    $$('.doc-card',this.body).forEach(card=>{const d=this.paper(card.dataset.paper);$('.doc-title',card).onclick=()=>this.open(d.id);$('.metadata',card).onclick=()=>review(d,()=>{this.onChange();this.render();},null,this.get(),this.get().papers);});
+    if(!p.papers.length){this.body.innerHTML=progress+'<button class="drop" id="dropzone"><span class="head-icon">'+icon('library',24)+'</span><strong>첫 문헌 가져오기</strong><small>DOI·공식 링크·BibTeX를 붙여넣거나 PDF를 선택하세요</small></button>';
+      $('#dropzone').onclick=()=>$('#importPapers').click();return;}
+    this.body.innerHTML=progress+'<div class="result-count">프로젝트 자료 '+p.papers.length+'건</div><div class="scroll-results">'+p.papers.map(d=>this.paperCard(d)).join('')+'</div>';
+    for(const card of $$('.doc-card',this.body)){
+      const d=this.paper(card.dataset.paper);
+      $('.doc-title',card).onclick=()=>this.open(d.id);
+      $('.metadata',card).onclick=()=>review(d,()=>{this.onChange();this.render();},null,this.get(),this.get().papers);
+      $('[data-cite-paper]',card).onclick=()=>this.actions.citePaper(d);
+      $('[data-reading-paper]',card).onclick=()=>this.reading(d);
+      const input=$('[data-attach-file]',card);
+      if(input){
+        $('[data-attach]',card).onclick=()=>input.click();
+        input.onchange=async()=>{
+          const file=input.files[0];input.value='';
+          if(file)try{await this.actions.attachPDF(d,file);}catch(error){toast(error.message,true);}
+        };
+      }
+    }
+    this.refreshCitationStatus();
+  }
+  paperCard(d){
+    const pages=this.assets().get(d.id)?.pages || [], url=sourceURL(d), hasPDF=d.hasPDF!==false;
+    const byline=[d.meta.authors || d.details?.agency,d.details?.version,d.meta.year].filter(Boolean).join(' · ');
+    const link=url ? '<a class="source-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(d.meta.doi || url)+'</a>' : '';
+    const reading=d.reading;
+    const hasReading=reading && [reading.reason,reading.memo,reading.keywords,reading.page,reading.locator].some(Boolean);
+    const hasTitle=!!(d.meta.title || d.filename);
+    const noteSummary=hasReading ? '<p class="small">'+
+      esc([reading.verified?'메모 원문 확인':'원문 확인 전',reading.page && 'PDF '+reading.page+'쪽',reading.locator].filter(Boolean).join(' · '))+'</p>' : '';
+    return '<article class="doc-card" data-paper="'+esc(d.id)+'"><div class="row"><span class="paper-icon">'+icon('paper',21)+'</span><div><button class="doc-title">'+esc(title(d))+'</button>'+
+      (byline?'<div class="small">'+esc(byline)+'</div>':'')+
+      (hasTitle && link?'<div class="small">'+link+'</div>':'')+'</div></div>'+
+      '<div class="btnrow"><span class="tag">'+esc(hasPDF?'PDF '+pages.length+'쪽':(documentKinds[d.kind]||'문헌'))+'</span><span class="tag" data-cited></span>'+
+      (pages.some(pg=>pg.review)?'<span class="badge-warn">원문 확인 필요</span>':'')+
+      (!d.confirmed?'<span class="badge-warn">서지정보 확인 필요</span>':'')+'</div>'+noteSummary+
+      '<div class="btnrow"><button class="soft" data-cite-paper>'+icon('quote',15)+'본문에 인용</button>'+
+      '<button class="textbtn metadata">'+icon('settings',15)+(d.confirmed?'서지정보 편집':'서지 후보 검토')+'</button>'+
+      '<button class="textbtn" data-reading-paper>'+icon('note',15)+'활용 메모</button>'+
+      (hasPDF?'':'<button class="textbtn" data-attach>'+icon('upload',15)+'PDF 연결</button><input data-attach-file hidden type="file" accept=".pdf,application/pdf" aria-label="이 문헌에 PDF 연결">')+'</div></article>';
+  }
+  refreshCitationStatus(refs){
+    const cards=$$('.doc-card',this.body);
+    if(!cards.length)return;
+    const {entries,keyPaper}=refs || bibliography(this.get());
+    const cited=new Set(entries.map(p=>p.id));
+    for(const card of cards){
+      const id=card.dataset.paper;
+      const used=cited.has(keyPaper?.get(id)?.id || id);
+      const badge=$('[data-cited]',card);
+      badge.dataset.used=String(used);
+      badge.textContent=used?'인용됨':'미인용';
+    }
+  }
+  reading(d){
+    const initial={keywords:d.details?.keywords || '',...d.reading};
+    const box=modal('활용 메모','<p class="small">'+esc(title(d))+'</p><form>'+readingFields(initial)+
+      '<p class="small" data-source-state aria-live="polite"></p><div class="btnrow" data-reading-source></div>'+
+      '<div class="actions"><button class="primary">메모 저장</button></div></form>');
+    const form=$('form',box), area=$('[data-reading-source]',box), state=$('[data-source-state]',box);
+    bindReading(box);
+    const url=sourceURL(d), pages=this.assets().get(d.id)?.pages.length || 0;
+    const initialValues=readReading(form);
+    const persist=reading=>{
+      d.reading=reading;
+      this.onChange();
+    };
+    const showSource=()=>{
+      const reading=readReading(form),page=firstReadingPage(reading.page,pages);
+      const changed=Object.keys(initialValues).some(k=>reading[k]!==initialValues[k]);
+      const status=[reading.verified?'원문을 직접 확인한 메모입니다.':'원문 확인 전'];
+      if(pages && reading.page && !page)status.push('쪽 위치 확인 필요 · 연결한 PDF '+pages+'쪽');
+      state.textContent=status.join(' · ');
+      area.replaceChildren();
+      if(pages){
+        const jump=document.createElement('button');
+        jump.type='button';jump.className='outline';jump.dataset.readingJump='';
+        const action=page ? (reading.verified?'메모의 원문 위치 열기':'입력한 원문 위치 대조')+' · PDF '+page+'쪽' : 'PDF 원문 열기';
+        jump.textContent=(changed?'메모 저장 후 ':'')+action;
+        jump.onclick=()=>{
+          if(changed)persist(reading);
+          closeModal();this.open(d.id,page || 1);
+        };
+        area.append(jump);
+      }
+      if(url){
+        const link=document.createElement('a');
+        link.className='source-link';link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+        link.textContent='등록한 원문 링크 열기';area.append(link);
+      }
+    };
+    form.addEventListener('input',showSource);
+    showSource();
+    form.onsubmit=event=>{
+      event.preventDefault();persist(readReading(form));closeModal();this.render();toast('이 문헌의 활용 메모를 저장했습니다.');
+    };
   }
   search() {
     $('#searchArea').innerHTML='<label class="searchbox">'+icon('search')+'<input id="query" type="search" aria-label="프로젝트 원문 검색" placeholder="원문에서 단어나 구절 검색" value="'+esc(this.query)+'"></label><div id="results"></div>';
@@ -87,15 +186,32 @@ export class Library {
     };
   }
   linked(paperId,origin=null) {
-    this.release();this.view=null;
-    const d=this.paper(paperId),url=webURL(d.details?.url);
-    const box=modal(title(d),'<p>'+esc(documentKinds[d.kind])+' · '+esc(edition(d))+'</p>'+(url?'<p><a class="source-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">등록한 원문 열기</a></p>':'')+(origin?'<blockquote>'+esc(origin.quote||origin.memo)+'</blockquote>':'')+'<div class="actions"><button id="recordNote" class="primary">근거 메모</button></div>');
+    const d=this.paper(paperId),url=sourceURL(d);
+    const needsPage=origin && origin.page===0 && d.hasPDF!==false;
+    const box=modal(title(d),'<p>'+esc([documentKinds[d.kind],edition(d)].filter(Boolean).join(' · '))+'</p>'+
+      (url?'<p><a class="source-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">등록한 원문 열기</a></p>':'')+
+      (origin?'<blockquote>'+esc(origin.quote||origin.memo||origin.claim)+'</blockquote>':'')+
+      (needsPage?'<p class="notice">이 메모에는 확인한 PDF 쪽이 없습니다.</p>':'')+
+      '<div class="actions">'+(needsPage?'<button id="locateNote" class="outline">PDF에서 쪽 확인</button>':'')+
+      '<button id="recordNote" class="primary">근거 메모</button></div>');
     $('#recordNote',box).onclick=()=>this.noteForm(origin||{paperId,page:0},!!origin?.id);
+    if(needsPage)$('#locateNote',box).onclick=()=>{closeModal();this.open(paperId,1,origin);};
   }
   viewer() {
     const v=this.view,d=this.paper(v.paperId),a=this.assets().get(v.paperId);
     const pg=a.pages[v.page-1], origin=v.origin, slice=origin && origin.page===v.page ? origin:null;
     this.body.innerHTML='<div class="viewer-head"><button class="outline" id="backView" aria-label="자료 보기로 돌아가기">'+icon('left',14)+'</button><strong>'+esc(title(d))+'</strong></div><div class="viewer-tools"><div class="pager"><button class="minimal" id="prev" aria-label="이전 쪽" '+(v.page===1?'disabled':'')+'>'+icon('left',15)+'</button><input type="number" min="1" max="'+a.pages.length+'" id="pageInput" aria-label="PDF 쪽" value="'+v.page+'"> / '+a.pages.length+'쪽<button class="minimal" id="next" aria-label="다음 쪽" '+(v.page===a.pages.length?'disabled':'')+'>'+icon('right',15)+'</button></div><div class="btnrow"><button id="zoom" class="textbtn zoom">'+(v.zoom===1?'확대':'쪽 너비')+'</button><button id="manualNote" class="soft">'+icon('note',15)+'근거 저장</button></div></div>'+(pg.review?'<p class="notice">원문 확인 필요 · 텍스트나 표의 수치·단위를 PDF에서 대조하세요.</p>':'')+(slice?'<blockquote class="viewer-quote">'+esc(slice.quote||slice.memo)+'</blockquote>':'')+'<div class="selection-actions" hidden id="selectionActions"><button class="soft" id="saveSelection">선택 구절 저장</button><button class="primary" id="citeSelection">저장하고 인용</button></div><div class="canvas-wrap"><div class="pdf-page-surface"><canvas id="pdfCanvas" aria-label="PDF '+v.page+'쪽"></canvas><div id="pdfText"></div></div><span class="small" id="renderStatus">PDF를 여는 중…</span></div>';
+    if(origin?.id && origin.page===0){
+      const attach=document.createElement('button');
+      attach.type='button';attach.className='outline';attach.textContent='확인한 현재 쪽을 기존 메모에 연결';
+      $('.viewer-tools',this.body).after(attach);
+      attach.onclick=()=>{
+        origin.page=v.page;
+        origin.review=!!pg.review;
+        for(const para of this.get().paragraphs)if(para.runs.some(r=>r.cite===origin.id))para.verified=false;
+        this.onChange();this.render();toast('메모를 PDF '+v.page+'쪽에 연결했습니다.');
+      };
+    }
     $('#backView').onclick=()=>this.switch(this.tab);
     const change=i=>{if(!Number.isInteger(i)||i<1||i>a.pages.length){$('#pageInput').value=v.page;return;}v.page=i;this.render();};
     $('#prev').onclick=()=>change(v.page-1);$('#next').onclick=()=>change(v.page+1);$('#pageInput').onchange=e=>change(Number(e.target.value));

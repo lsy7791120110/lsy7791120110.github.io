@@ -1,10 +1,11 @@
-import { $, $$, esc, modal, closeModal } from './ui.js';
+import {resolvesTo,runText} from './model.js?v=3';
+import { $, $$, esc, modal, closeModal } from './ui.js?v=3';
 
 export const documentKinds = {
-  article: '저널 논문', law: '법령', guideline: '가이드라인', report: '기관 보고서', dataset: '데이터셋'
+  article: '저널 논문', law: '법령', guideline: '가이드라인', report: '기관 보고서', dataset: '데이터셋', thesis:'학위논문'
 };
 const regulatory = {
-  country: '국가·지역', agency: '발행기관', version: '문서 버전', issued: '발행일', effective: '시행일',
+  country: '국가·지역', agency: '발행기관·대학', degree:'학위 구분', version: '문서 버전', issued: '발행일', effective: '시행일',
   accessed: '원문 확인일', url: '공식 원문 URL', clause: '원문에서 확인한 조항'
 };
 const ai = {
@@ -57,7 +58,7 @@ export function readFieldDetails(form,d) {
 }
 const tdValue = value => nonblank(value) ? esc(value) : '<span class="template-muted">미입력</span>';
 function reviewKind(p) {
-  return p.field==='regulatory'?'규제과학':p.field==='ai'?'AI 신약개발':'일반';
+  return p.fieldLabel || (p.field==='regulatory'?'규제과학':p.field==='ai'?'AI 신약개발':'일반');
 }
 function metricConditions(items) {
   if (items.length<2) return '지표와 시험 조건을 함께 확인하세요.';
@@ -100,6 +101,7 @@ export function showCompare(p,openNote) {
     if(p.field==='regulatory') {
       if(noteMode)rows+=textrow('근거의 성격',i=>i.note.nature||'미분류');
       for(const [key,label] of Object.entries(regulatory)) {
+        if(key==='degree' && !chunk.some(i=>i.paper.kind==='thesis'))continue;
         rows+=key==='url' ? row(label,i=>link(valueOf(i.paper,key))) : textrow(label,i=>valueOf(i.paper,key));
       }
     }
@@ -166,7 +168,7 @@ function manualFields(p,items) {
     return '<label class="manual-check"><span>'+label+'</span><select data-manual="'+key+'">'+options+'</select></label>';
   }).join('');
 }
-const words=para=>para.runs.filter(x=>typeof x==='string').join(' ').trim();
+const words=para=>para.runs.map(r=>runText(r)||'').join('').trim();
 function sectionOf(p,para) {
   const item=p.sections?.find(s=>s.id===(para.sectionId??para.section));
   return item?.title || item?.name || '';
@@ -175,8 +177,8 @@ function paraTitle(p,para) {
   return [sectionOf(p,para),'문단 '+(p.paragraphs.indexOf(para)+1)].filter(Boolean).join(' · ');
 }
 function claimRow(p,para,notes,papers) {
-  const citations=para.runs.filter(r=>typeof r!=='string' && r?.cite);
-  const valid=citations.filter(r=>notes.has(r.cite) && papers.has(notes.get(r.cite).paperId));
+  const citations=para.runs.filter(r=>runText(r)===null);
+  const valid=citations.filter(r=>resolvesTo(r,notes,papers));
   const text=words(para);
   return '<div class="review-item"><div><button type="button" class="template-open" data-para="'+esc(para.id)+'">'+esc(paraTitle(p,para))+'</button><span class="small"> · '+(valid.length?'연결된 인용 '+valid.length+'개':'연결된 인용 없음')+'</span></div><p>'+esc(text.length>160?text.slice(0,157)+'…':text)+'</p><label class="check-label"><input type="checkbox" data-verified="'+esc(para.id)+'" '+(para.verified===true?'checked':'')+'>이 문단의 주장과 근거를 직접 확인했습니다</label></div>';
 }
@@ -193,10 +195,8 @@ export function renderChecks(container,p,save,onReviewPaper,onOpenParagraph) {
   const papers=new Map(p.papers.map(d=>[d.id,d])), notes=new Map(p.notes.map(n=>[n.id,n]));
   const cited=new Set(), bad=[];
   for(const para of p.paragraphs) for(const r of para.runs) {
-    if(typeof r==='string')continue;
-    const n=notes.get(r?.cite);
-    if(!n || !papers.has(n.paperId) || (r.paperId && r.paperId!==n.paperId))bad.push(para);
-    else cited.add(n.paperId);
+    if(runText(r)!==null)continue;
+    const paper=resolvesTo(r,notes,papers);if(paper)cited.add(paper.id);else bad.push(para);
   }
   const paragraphs=p.paragraphs.filter(para=>words(para));
   const pending=paragraphs.filter(para=>para.verified!==true), done=paragraphs.filter(para=>para.verified===true);

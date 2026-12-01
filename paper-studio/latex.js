@@ -1,4 +1,5 @@
-import {bibliography, inlineCitations} from './model.js';
+import {inlineCitations, normalizeDOI} from './model.js?v=3';
+import {bibKey, exportReview} from './export-data.js?v=3';
 
 const special = {
   '\\': '\\textbackslash{}', '{': '\\textbraceleft{}', '}': '\\textbraceright{}',
@@ -36,23 +37,42 @@ function bibAuthor(value) {
     return initialsSafe(text);
   }).join(' and ');
 }
+function thesisType(degree) {
+  const specified=degree.trim();
+  const masters=/석사|\bmaster(?:'?s)?\b|^m\.?\s*(?:sc|s|a)\.?$/i.test(specified);
+  const doctoral=/박사|\bdoctoral\b|\bdoctor(?:ate)?\b|\bph\.?\s*d\b/i.test(specified);
+  if(masters===doctoral) return 'misc';
+  return masters ? 'mastersthesis' : 'phdthesis';
+}
+
 function bibEntry(paper) {
-  const m = paper.meta;
+  const m=paper.meta, details=paper.details || {};
+  // \url reads its argument verbatim; encode characters that could close
+  // the BibTeX field or introduce ambiguous TeX tokens.
+  const rawURL=(details.url || '').trim();
+  const url=/^https?:\/\//i.test(rawURL)
+    ? rawURL.replace(/[{}\\^\s\u0000-\u001f\u007f]/gu,encodeURIComponent) : '';
   const fields = {
     author: bibAuthor(m.authors || ''), title: bibText(m.title),
-    journal: bibText(m.shortJournal || m.journal), year: bibText(m.year), volume: bibText(m.volume),
+    journal: bibText(m.journal), shortjournal: bibText(m.shortJournal),
+    year: bibText(m.year), volume: bibText(m.volume),
     number: bibText(m.issue), pages: bibText(m.pages).replace(/(\d)\s*[-–−]\s*(?=\d)/g, '$1--'),
-    eid: bibText(m.articleNumber), doi: bibText(m.doi)
+    eid: bibText(m.articleNumber), doi: bibText(normalizeDOI(m.doi || '')),
+    url, urldate:bibText(details.accessed)
   };
   let type = 'article';
   let record = fields;
-  if (paper.kind && paper.kind !== 'article') {
+  if (paper.kind==='thesis') {
+    const school=details.university || details.agency || '';
+    type=thesisType(details.degree || '');
+    record={
+      author:fields.author, title:fields.title, school:bibText(school),
+      type:bibText(details.degree || 'Thesis'), year:fields.year,
+      doi:fields.doi, url:fields.url, urldate:fields.urldate
+    };
+  } else if (paper.kind && paper.kind !== 'article') {
     type = paper.kind === 'report' ? 'techreport' : 'misc';
-    const details = paper.details || {};
     const labels = {law: 'Law', guideline: 'Guideline', report: 'Report', dataset: 'Dataset'};
-    // URL is read verbatim by LaTeX's \url. Encode characters that could
-    // otherwise close the BibTeX field or introduce an ambiguous TeX token.
-    const url = (details.url || '').trim().replace(/[{}\\^\s\u0000-\u001f\u007f]/gu, encodeURIComponent);
     record = {
       type: labels[paper.kind] || bibText(paper.kind),
       author: (m.authors || '').trim() === (details.agency || '').trim() ? '' : fields.author,
@@ -60,21 +80,26 @@ function bibEntry(paper) {
       title: fields.title, year: fields.year, version: bibText(details.version),
       country: bibText(details.country), clause: bibText(details.clause), issued: bibText(details.issued),
       effective: bibText(details.effective),
-      url: /^https?:\/\//i.test(url) ? url : '', howpublished: /^https?:\/\//i.test(url) ? '' : bibText(details.url),
-      urldate: bibText(details.accessed), doi: fields.doi
+      url: fields.url, urldate: fields.urldate, doi: fields.doi
     };
   }
   const lines = Object.entries(record).filter(([, value]) => value)
     .map(([name, value]) => `  ${name} = {${value}}`);
-  return `@${type}{paper-${paper.id},\n${lines.join(',\n')}\n}`;
+  return `@${type}{${bibKey(paper)},\n${lines.join(',\n')}\n}`;
 }
 function paragraphText(runs, keys, numbers) {
   return inlineCitations(runs, numbers,
-    value => literal(value).replace(/\r\n?|\n/g, '\\leavevmode\\newline{}\n'),
+    (value,mark) => value.split(/\r\n?|\n/).map(line=>{
+      const text=literal(line);
+      if(!text) return '';
+      if(mark==='sup') return '\\textsuperscript{'+text+'}';
+      if(mark==='sub') return '\\textsubscript{'+text+'}';
+      return text;
+    }).join('\\leavevmode\\newline{}\n'),
     group => {
       const ids = group.map(n => keys[n - 1]);
       if (ids.some(id => !id)) throw Error('인용에 연결된 자료를 찾을 수 없습니다.');
-      return `\\cite{${ids.join(',')}}`;
+      return `\\leavevmode\\cite{${ids.join(',')}}`;
     });
 }
 function manuscriptBody(project, keys, numbers) {
@@ -88,7 +113,10 @@ function manuscriptBody(project, keys, numbers) {
     if (heading && paragraph.sectionId !== lastSection) {
       parts.push(`\\section*{${bibText(heading)}}`);
     }
-    parts.push(text);
+    if (paragraph.role==='heading') parts.push(`\\subsection*{${text}}`);
+    else if (paragraph.role==='figure' || paragraph.role==='table') {
+      parts.push(`\\begin{minipage}{\\linewidth}\n\\captionof*{${paragraph.role}}{${text}}\n\\end{minipage}\\par`);
+    } else parts.push(text);
     lastSection = paragraph.sectionId;
   }
   return parts.join('\n\n');
@@ -96,8 +124,8 @@ function manuscriptBody(project, keys, numbers) {
 // The driver travels inside the .tex file, so two files suffice on Overleaf.
 // It uses BibTeX's name parser and processes entries in citation order.
 const bibliographyStyle = String.raw`\begin{filecontents*}[overwrite]{soyeon-acs.bst}
-ENTRY { author title journal year volume number pages eid doi organization institution
-        type country clause version issued effective url howpublished urldate } {} {}
+ENTRY { author title journal shortjournal year volume number pages eid doi organization institution
+        type school country clause version issued effective url urldate } {} {}
 INTEGERS { total person }
 STRINGS { left right separator names prefix }
 
@@ -120,18 +148,24 @@ FUNCTION {authors} {
 }
 FUNCTION {begin.item} { "\bibitem{" cite$ * "}" * write$ newline$ }
 FUNCTION {output.doi} { doi empty$ 'skip$ { "DOI: \doi{" doi * "}" * " " join } if$ }
+FUNCTION {output.url} {
+  url empty$ 'skip$ { "\url{" url * "}" * " " join
+    urldate empty$ 'skip$ { "(accessed " urldate * ")" * " " join } if$
+  } if$
+}
 FUNCTION {end.item} { write$ newline$ newline$ }
 FUNCTION {article} {
   begin.item
   authors add.period$
   title value add.period$ " " join
-  journal italic year bold " " join
+  shortjournal empty$ { journal } { shortjournal } if$ italic year bold " " join
   volume italic
   number empty$ { "" } { "(" number * ")" * } if$ " " join
   ", " join
   pages empty$ { eid value } { pages } if$ ", " join add.period$
   " " join
-  output.doi end.item
+  doi empty$ { output.url } { output.doi } if$
+  end.item
 }
 FUNCTION {labeled} {
   'prefix := value duplicate$ empty$ 'skip$ { prefix swap$ * } if$
@@ -139,7 +173,7 @@ FUNCTION {labeled} {
 FUNCTION {misc} {
   begin.item
   authors add.period$
-  institution value organization value " " join add.period$ " " join
+  institution value organization value " " join school value " " join add.period$ " " join
   title italic
   type empty$ 'skip$ { "[" type * "]" * " " join } if$ add.period$ " " join
   country value clause value ", " join
@@ -147,10 +181,11 @@ FUNCTION {misc} {
   year bold ", " join add.period$ " " join
   issued "Issued " labeled effective "Effective " labeled "; " join add.period$ " " join
   output.doi
-  url empty$ { howpublished value " " join } { "\url{" url * "}" * " " join } if$
-  urldate empty$ 'skip$ { "(accessed " urldate * ")" * " " join } if$
+  output.url
   end.item
 }
+FUNCTION {mastersthesis} { misc }
+FUNCTION {phdthesis} { misc }
 FUNCTION {techreport} { misc }
 FUNCTION {default.type} { misc }
 FUNCTION {count.one} { total #1 + 'total := }
@@ -164,11 +199,22 @@ EXECUTE {end.list}
 \end{filecontents*}
 `;
 
+function formatBib(entries) {
+  return entries.length ? entries.map(bibEntry).join('\n\n')+'\n' : '';
+}
+
+export function bibFile(project,scope='cited') {
+  const {entries}=exportReview(project,scope);
+  return formatBib(entries);
+}
+
 export function latexFiles(project) {
-  if (project.style !== 'acs-numeric') throw Error('LaTeX에서 지원하지 않는 참고문헌 양식입니다.');
-  const {entries, numbers} = bibliography(project);
-  const keys = entries.map(paper => 'paper-' + paper.id);
+  if (!['acs-numeric','numeric-brackets'].includes(project.style)) throw Error('LaTeX에서 지원하지 않는 참고문헌 양식입니다.');
+  const {entries,numbers,keyPaper,broken}=exportReview(project,'cited');
+  if (broken.length) throw Error('끊긴 인용 '+broken.length+'개를 수정한 뒤 원고를 내보내세요.');
+  const keys=entries.map(paper=>bibKey(keyPaper.get(paper.id)));
   const body = manuscriptBody(project, keys, numbers);
+  const brackets=project.style==='numeric-brackets';
   const manuscript = String.raw`% !TeX program = xelatex
 % Compile with XeLaTeX, BibTeX, XeLaTeX, XeLaTeX (or latexmk -xelatex).
 ${entries.length ? bibliographyStyle : ''}\documentclass[11pt]{article}
@@ -176,13 +222,14 @@ ${entries.length ? bibliographyStyle : ''}\documentclass[11pt]{article}
 \setmainfont{Noto Serif CJK KR}[ItalicFeatures={FakeSlant=0.15},ItalicFont={Noto Serif CJK KR}]
 \XeTeXlinebreaklocale "ko"
 \XeTeXlinebreakskip=0pt plus 1pt
-\usepackage[super]{natbib}
+\usepackage[${brackets?'numbers,square':'super'}]{natbib}
+\usepackage{caption}
 \usepackage[hyphens]{url}
 \usepackage[unicode,hidelinks]{hyperref}
 \urlstyle{same}
-\setcitestyle{super,comma}
+\setcitestyle{${brackets?'numbers,square,comma':'super,comma'}}
 \renewcommand{\bibfont}{\raggedright}
-\renewcommand{\bibnumfmt}[1]{(#1)}
+\renewcommand{\bibnumfmt}[1]{${brackets?'[#1]':'(#1)'}}
 \renewcommand{\refname}{참고문헌}
 \providecommand{\doi}[1]{\texttt{#1}}
 \title{${literal(project.name).replace(/\s+/g,' ').trim()}}
@@ -193,6 +240,5 @@ ${entries.length ? bibliographyStyle : ''}\documentclass[11pt]{article}
 ${body}
 ${entries.length ? '\n\\bibliographystyle{soyeon-acs}\n\\bibliography{references}\n' : ''}\end{document}
 `;
-  const records = entries.map(bibEntry);
-  return {'manuscript.tex': manuscript, 'references.bib': records.join('\n\n') + '\n'};
+  return {'manuscript.tex':manuscript,'references.bib':formatBib(entries)};
 }

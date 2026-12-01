@@ -1,30 +1,33 @@
-import {prepareProject,fieldNames,stages,ensureSection,orderParagraphs} from './project.js';
-import {showCompare,renderChecks,metadataGaps} from './templates.js';
-import {editOutline} from './outline.js';
-import {uid,project,bibliography,clone,fields,normalizeDOI} from './model.js';
-import {openDB,listProjects,getProject,getAssets,commit} from './storage.js';
-import {makeBackup,readBackup,hashBytes} from './backup.js';
-import {inspectPDF} from './pdf.js';
-import {reference,styles,outputs,copyOutput} from './format.js';
-import {latexFiles} from './latex.js';
-import {zipSync,strToU8} from './vendor/fflate.js';
-import {Editor} from './editor.js';
-import {Library} from './library.js';
-import {review,missing} from './metadata.js';
-import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js';
+import {prepareProject,thesisSections,stages,ensureSection,orderParagraphs} from './project.js?v=3';
+import {showCompare,renderChecks} from './templates.js?v=3';
+import {editOutline} from './outline.js?v=3';
+import {uid,project,bibliography,clone,fields,doiKey,clean,runText} from './model.js?v=3';
+import {openDB,listProjects,getProject,getAssets,commit} from './storage.js?v=3';
+import {makeBackup,readBackup,hashBytes} from './backup.js?v=3';
+import {inspectPDF} from './pdf.js?v=3';
+import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=3';
+import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=3';
+import {importDialog} from './importer.js?v=3';
+import {renderExports} from './export-panel.js?v=3';
+import {exportReview} from './export-data.js?v=3';
+import {Editor} from './editor.js?v=3';
+import {Library} from './library.js?v=3';
+import {review} from './metadata.js?v=3';
+import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=3';
 
 let current, assets=new Map(), pending=new Map(), generation=0, saved=0, saving=null, storageError=null, busy=false, opening=false;
 const editor=new Editor(()=>current,changed,showCitation);
-const lib=new Library(()=>current,()=>assets,changed,insertNote,importPDFs);
+const lib=new Library(()=>current,()=>assets,changed,insertNote,openImport,{citePaper,attachPDF});
 function status(s,ok=false){const el=$('#saveStatus');el.textContent=s;el.className=ok?'saved':'';const extra=$('#stageSave');extra.textContent=s;extra.className=el.className;}
 function summaries(){
-  const p=current, {entries,numbers}=bibliography(p);
-  $('#fieldTag').textContent=fieldNames[p.field];sectionHeader();$('#projectName').textContent=p.name;$('#paperCount').textContent=p.papers.length;$('#noteCount').textContent=p.notes.length;$('#refCount').textContent=entries.length;
+  const p=current, refs=bibliography(p),{entries,numbers}=refs;
+  lib.refreshCitationStatus(refs);
+  $('#fieldTag').textContent=fieldDisplay(p);sectionHeader();$('#projectName').textContent=p.name;$('#paperCount').textContent=p.papers.length;$('#noteCount').textContent=p.notes.length;$('#refCount').textContent=entries.length;
   $('#styleButton').textContent=styles[p.style].name;
   editor.renumber(numbers);
-  $('#wordCount').textContent=p.paragraphs.length+'문단 · '+p.paragraphs.reduce((n,s)=>n+[...s.runs.filter(x=>typeof x==='string').join('')].length,0)+'자';
+  $('#wordCount').textContent=p.paragraphs.length+'문단 · '+p.paragraphs.reduce((n,s)=>n+[...s.runs.map(r=>runText(r)||'').join('')].length,0)+'자';
   const r=$('#references');
-  r.innerHTML=entries.length?'<ol class="refs-list">'+entries.map((d,i)=>'<li><span class="ref-num">('+(i+1)+')</span><span>'+reference(p,d,true)+'</span></li>').join('')+'</ol><button id="copyRefs" class="textbtn">'+icon('copy',15)+'참고문헌만 복사</button>':'<p class="reference-empty">원고에 인용한 순서대로 이곳에 모입니다.</p>';
+  r.innerHTML=entries.length?'<ol class="refs-list">'+entries.map((d,i)=>'<li><span class="ref-num">'+refLabel(p,i+1)+'</span><span>'+reference(p,d,true)+'</span></li>').join('')+'</ol><button id="copyRefs" class="textbtn">'+icon('copy',15)+'참고문헌만 복사</button>':'<p class="reference-empty">원고에 인용한 순서대로 이곳에 모입니다.</p>';
   if($('#copyRefs'))$('#copyRefs').onclick=()=>copy('refs');
 }
 function changed(){
@@ -52,9 +55,9 @@ function flush() {
 async function openProject(id){
   const p=await getProject(id);if(!p)throw Error('프로젝트를 찾을 수 없습니다.');
   const arr=await getAssets(id);
-  current=prepareProject(p);showScreen(true);stageUI();history.replaceState(null,'','#project='+encodeURIComponent(id));assets=new Map(arr.map(a=>[a.paperId,a]));pending.clear();generation=saved=0;storageError=null;
+  current=prepareProject(p);showScreen(true);history.replaceState(null,'','#project='+encodeURIComponent(id));assets=new Map(arr.map(a=>[a.paperId,a]));pending.clear();generation=saved=0;storageError=null;
   let position;try{position=JSON.parse(sessionStorage.getItem('soyeon-view-'+id));}catch{}
-  editor.render(true);lib.reset();
+  editor.render(true);stageUI();lib.reset();
   if(position && assets.get(position.paperId)?.pages[position.page-1])lib.open(position.paperId,position.page);
   summaries();status('자동 저장됨',true);
 }
@@ -72,20 +75,20 @@ function showScreen(inside){
   $('#home').hidden=inside;$('#projectView').hidden=!inside;$('.top-actions').hidden=!inside;
   $('#homeButton').disabled=!inside;
 }
-const fieldOptions=val=>Object.entries(fieldNames).map(([id,label])=>'<option value="'+id+'" '+(val===id?'selected':'')+'>'+label+'</option>').join('');
 function createForm(){
   if(!gate())return;
-  const box=modal('새 원고','<form id="newProject"><label class="field">원고 이름<input required maxlength="140" name="name" placeholder="예: A2A 원고"></label><fieldset class="new-fields"><legend>연구 분야</legend>'+Object.entries(fieldNames).map(([k,v])=>'<label><input type="radio" name="field" value="'+k+'" '+(k==='general'?'checked':'')+'> '+v+'</label>').join('')+'</fieldset><p class="small">분야는 원고를 작성하면서 바꿀 수 있습니다.</p><div class="actions"><button class="primary">원고 만들기</button></div></form>');
+  const box=modal('새 논문 만들기','<form id="newProject"><label class="field">논문 제목<input required maxlength="140" name="name" placeholder="예: 나의 첫 학위논문"></label>'+renderFieldControl()+
+    '<label class="field">시작 목차<select name="outline"><option value="thesis">학위논문 목차 예시</option><option value="blank">빈 목차에서 시작</option><option value="article">원저 논문 (IMRaD)</option></select></label><p class="small">집필 중에도 장의 이름과 순서를 바꿀 수 있습니다.</p><div class="actions"><button type="submit" class="primary">논문 만들기</button></div></form>');
   const form=$('form',box);form.elements.name.focus();form.onsubmit=async e=>{
     e.preventDefault();const name=form.elements.name.value.trim();if(!name)return;
     const btn=$('button',form);btn.disabled=true;
-    try{const p=prepareProject({...project(name),field:form.elements.field.value});await commit(p,0);await switchTo(p.id);}catch(e){toast(e.message,true);}finally{btn.disabled=false;}
+    try{const p=prepareProject({...project(name),...readFieldControl(form),sections:thesisSections(form.elements.outline.value)});await commit(p,0);await switchTo(p.id);}catch(e){toast(e.message,true);}finally{btn.disabled=false;}
   };
 }
 async function projects(){
   if(!gate())return;
   const all=await listProjects();
-  const box=modal('기존 원고 열기','<div class="project-list">'+(all.length?all.sort((a,b)=>b.updated-a.updated).map(p=>'<div class="project-row '+(p.id===current?.id?'active-project':'')+'"><button class="project-link" data-id="'+esc(p.id)+'">'+esc(p.name)+'</button><span class="small">'+esc(fieldNames[p.field]||fieldNames.general)+' · 자료 '+p.papers.length+'건 · 근거 '+p.notes.length+'개</span></div>').join(''):'<p class="small">이 브라우저에 저장한 원고가 없습니다.</p>')+'</div><div class="btnrow"><button id="restoreHere" class="outline">'+icon('restore')+'백업 파일 가져오기</button><button id="newHere" class="textbtn">'+icon('plus')+'새 원고</button></div><hr class="sectionline"><details><summary>공개 자료로 만든 예시 원고</summary><p class="small">원문과 근거가 들어 있는 예시를 이 브라우저의 새 프로젝트로 엽니다.</p><div class="sample-row"><button class="outline" data-example="regulatory">규제과학 예시</button><button class="outline" data-example="ai">AI 신약개발 예시</button></div></details>');
+  const box=modal('기존 원고 열기','<div class="project-list">'+(all.length?all.sort((a,b)=>b.updated-a.updated).map(p=>'<div class="project-row '+(p.id===current?.id?'active-project':'')+'"><button class="project-link" data-id="'+esc(p.id)+'">'+esc(p.name)+'</button><span class="small">'+esc(fieldDisplay(p))+' · 자료 '+p.papers.length+'건 · 근거 '+p.notes.length+'개</span></div>').join(''):'<p class="small">이 브라우저에 저장한 원고가 없습니다.</p>')+'</div><div class="btnrow"><button id="restoreHere" class="outline">'+icon('restore')+'백업 파일 가져오기</button><button id="newHere" class="textbtn">'+icon('plus')+'새 원고</button></div><hr class="sectionline"><details><summary>공개 자료로 만든 예시 원고</summary><p class="small">원문과 근거가 들어 있는 예시를 이 브라우저의 새 프로젝트로 엽니다.</p><div class="sample-row"><button class="outline" data-example="regulatory">규제과학 예시</button><button class="outline" data-example="ai">AI 신약개발 예시</button></div></details>');
   $$('.project-link',box).forEach(b=>b.onclick=()=>switchTo(b.dataset.id));
   $('#restoreHere').onclick=()=>$('#backupInput').click();$('#newHere').onclick=createForm;
   $$('[data-example]',box).forEach(b=>b.onclick=async()=>{
@@ -95,23 +98,26 @@ async function projects(){
 }
 function settings(){
   if(!gate()||!current)return;
-  const form=modal('프로젝트 설정','<form><label class="field">프로젝트 이름<input required maxlength="140" name="name" value="'+esc(current.name)+'"></label><label class="field">연구 분야<select name="field">'+fieldOptions(current.field)+'</select></label><label class="field">이 프로젝트의 인용 스타일<select name="style">'+Object.entries(styles).map(([id,v])=>'<option value="'+esc(id)+'">'+esc(v.name)+'</option>').join('')+'</select></label><p class="small">목표 저널과 공식 투고 규정은 제출 전 확인에서 기록합니다.</p><div class="actions"><button class="primary">설정 저장</button></div></form>').querySelector('form');
-  form.elements.style.value=current.style;form.onsubmit=e=>{e.preventDefault();const name=form.elements.name.value.trim();if(!name)return;current.name=name;current.field=form.elements.field.value;current.style=form.elements.style.value;changed();closeModal();stageUI();};
+  const form=modal('프로젝트 설정','<form><label class="field">프로젝트 이름<input required maxlength="140" name="name" value="'+esc(current.name)+'"></label>'+renderFieldControl(current)+'<label class="field">이 프로젝트의 인용 스타일<select name="style">'+Object.entries(styles).map(([id,v])=>'<option value="'+esc(id)+'">'+esc(v.name)+'</option>').join('')+'</select></label><p class="small">목표 저널과 공식 투고 규정은 제출 전 확인에서 기록합니다.</p><div class="actions"><button class="primary">설정 저장</button></div></form>').querySelector('form');
+  form.elements.style.value=current.style;form.onsubmit=e=>{e.preventDefault();const name=form.elements.name.value.trim();if(!name)return;current.name=name;Object.assign(current,readFieldControl(form));current.style=form.elements.style.value;editor.render();changed();closeModal();stageUI();};
 }
 function sectionHeader(){
   const p=current,s=p.sections.find(s=>s.id===p.activeSection);
   $('#activeSection').innerHTML=p.sections.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join('');$('#activeSection').value=p.activeSection;$('#sectionQuestion').textContent=s?.prompt||'';
 }
 function stageUI(){
-  const p=current,stage=p.stage;$('#stageSave').hidden=['evidence','draft'].includes(stage);
+  const p=current,stage=p.stage;$('#stageSave').hidden=stage==='draft';
   $('#stages').innerHTML=Object.entries(stages).map(([k,v])=>'<button data-stage="'+k+'" '+(k===stage?'aria-current="step"':'')+'>'+v+'</button>').join('');
   $$('#stages button').forEach(b=>b.onclick=()=>setStage(b.dataset.stage));
-  $('#questionPanel').hidden=stage!=='question';$('#workArea').hidden=!['evidence','draft'].includes(stage);$('#checkPanel').hidden=stage!=='review';
-  $('#questionText').value=p.question;$('#nextStage').textContent=stage==='evidence'?'목차·초안 열기':'제출 전 확인';
-  if(stage==='review')checks();
+  $('#workArea').dataset.view=stage;$('#workArea').hidden=stage==='review';$('#checkPanel').hidden=stage!=='review';
+  $('#questionPanel').hidden=stage!=='evidence';$('#questionText').value=p.question;
+  $('#nextStage').textContent=stage==='evidence'?'집필 시작하기':'내보내기';
+  if(stage==='evidence')$('.research').append($('#searchPanel'));else $('.references').before($('#searchPanel'));
+  if(stage==='review'){checks();renderExports($('#exportsPage'),p,editor.active,d=>review(d,()=>{changed();stageUI();},null,p,p.papers));}
+  else $('#exportsPage').replaceChildren();
 }
 function checks(){
-  renderChecks($('#checks'),current,()=>{changed();},d=>review(d,()=>{changed();checks();},null,current,current.papers),para=>{
+  renderChecks($('#checks'),current,()=>{changed();},d=>review(d,()=>{changed();stageUI();},null,current,current.papers),para=>{
     current.activeSection=para.sectionId;setStage('draft');editor.active=para.id;editor.render();editor.place();
   });
 }
@@ -125,54 +131,93 @@ function addRecord(){
   const d={id:uid(),kind:current.field==='regulatory'?'guideline':'article',details:{},hasPDF:false,filename:'',hash:'',sourceTitle:'',confirmed:false,meta:Object.fromEntries(fields.map(k=>[k,'']))};
   review(d,()=>{current.papers.push(d);changed();lib.switch('library');toast('문서를 등록했습니다.');},null,current,current.papers);
 }
-async function importPDFs(files) {
-  if(!gate()||!files.length)return;busy=true;const notices=[];let added=0;
-  lib.switch('library');
-  try {
-    for(const [i,f] of files.entries()){
-      try{
-        const progress=s=>{lib.progress=(i+1)+'/'+files.length+' · '+f.name+' · '+s;if(!lib.view && lib.tab==='library')lib.list();};
-        progress('읽는 중…');const bytes=new Uint8Array(await f.arrayBuffer()),hash=await hashBytes(bytes);
-        if(current.papers.some(d=>d.hash===hash)){notices.push(f.name+' · 이미 추가한 PDF');continue;}
-        const {meta,pages}=await inspectPDF(bytes,f.name,(n,total)=>{if(n===1||n===total||n%8===0)progress(n+'/'+total+'쪽');});
-        const duplicateDOI=meta.doi && current.papers.find(d=>normalizeDOI(d.meta.doi||'').toLowerCase()===normalizeDOI(meta.doi).toLowerCase());
-        if(duplicateDOI)notices.push(f.name+' · 같은 DOI 후보가 있습니다. 서지정보를 검토하세요.');
-        const paper={id:uid(),kind:'article',details:{},hasPDF:true,filename:f.name,hash,meta,sourceTitle:meta.title,confirmed:false};
-        const a={projectId:current.id,paperId:paper.id,blob:new Blob([f],{type:'application/pdf'}),pages};
-        current.papers.push(paper);assets.set(paper.id,a);pending.set(paper.id,a);changed();await flush();added++;
-      }catch(e){notices.push(f.name+' · '+(e.name==='PasswordException'?'암호가 걸린 PDF입니다.':storageError?'브라우저 저장 실패':'읽을 수 없는 PDF입니다.'));if(storageError)break;}
-    }
-  }finally{busy=false;lib.progress='';lib.render();}
-  toast(['참고 논문 '+added+'편 추가',...notices].join('\n'),notices.length>0);
+function enterDraft(){
+  if(current.stage!=='draft'){current.stage='draft';stageUI();}
+}
+function citePaper(d){
+  enterDraft();editor.insertRuns([{paperId:d.id}]);toast('현재 문단에 인용을 넣었습니다.');
 }
 function insertNote(n){
   const d=lib.paper(n.paperId);
-  const apply=()=>{editor.insertRuns([{cite:n.id,paperId:n.paperId}]);toast('선택한 문단에 인용을 넣었습니다.');};
-  if(!d.confirmed)review(d,()=>{changed();lib.render();},apply,current,current.papers);else apply();
+  if(!d){toast('이 근거에 연결된 문헌을 확인하세요.',true);return;}
+  enterDraft();editor.insertRuns([{cite:n.id,paperId:n.paperId}]);toast('원문 위치를 연결한 인용을 넣었습니다.');
+}
+function openImport(initialFiles=[]){
+  if(!gate())return;
+  editor.remember();
+  importDialog(current,{
+    initialFiles:Array.isArray(initialFiles)?initialFiles:[],
+    saveDraft(text){if(current.importText!==text){current.importText=text;changed();}},
+    async save(rows,toCite,remaining){
+      current.importText=remaining;
+      for(const {paper,asset} of rows){
+        current.papers.push(paper);
+        if(asset){const a={...asset,projectId:current.id};assets.set(paper.id,a);pending.set(paper.id,a);}
+      }
+      if(toCite.length){enterDraft();editor.insertRuns(toCite.map(d=>({paperId:d.id})));}
+      else changed();
+      lib.switch('library');if(current.stage==='review')stageUI();
+      await flush();toast('문헌 '+rows.length+'건 저장'+(toCite.length?' · 본문에 '+toCite.length+'건 인용':''));
+    }
+  });
+}
+async function attachPDF(d,file){
+  if(!gate() || d.hasPDF!==false)return;busy=true;
+  try{
+    const bytes=new Uint8Array(await file.arrayBuffer()),hash=await hashBytes(bytes);
+    if(current.papers.some(other=>other.hash===hash))throw Error('이 프로젝트에 같은 PDF 파일이 이미 있습니다.');
+    const {meta,pages}=await inspectPDF(bytes,file.name,()=>{});
+    const registered=doiKey(d.meta.doi),found=doiKey(meta.doi);
+    if(registered&&found&&registered!==found && clean(meta.title)!==clean(d.meta.title)){
+      if(!confirm('추출된 DOI가 등록한 DOI와 다릅니다. PDF의 제목과 DOI를 직접 대조했고 이 문헌이 맞습니까?\n등록: '+registered+'\nPDF 후보: '+found+'\n'+meta.title))return;
+    }else if(!(registered&&registered===found) && (!clean(d.meta.title) || clean(d.meta.title)!==clean(meta.title))){
+      if(!confirm('이 PDF를 선택한 문헌에 연결할까요?\n등록한 문헌: '+(d.meta.title||registered||d.details.url||'제목 확인 필요')+'\nPDF 제목 후보: '+(meta.title||file.name)))return;
+    }
+    const asset={projectId:current.id,paperId:d.id,blob:file,pages};
+    Object.assign(d,{hasPDF:true,filename:file.name,hash,sourceTitle:meta.title});
+    assets.set(d.id,asset);pending.set(d.id,asset);changed();lib.render();await flush();toast('기존 인용에 PDF 원문을 연결했습니다.');
+  }finally{busy=false;}
 }
 function chooseCitation(){
-  const notes=current.notes;
-  const box=modal('저장한 근거에서 인용','<p class="small">선택한 근거를 현재 문단의 커서 위치에 넣습니다.</p>'+(notes.length?'<div class="options">'+notes.map(n=>'<button data-note="'+esc(n.id)+'"><span>'+esc(n.quote||n.memo)+'<br><small>'+esc(lib.paper(n.paperId).meta.title||lib.paper(n.paperId).filename)+' · '+(n.page?'PDF '+n.page+'쪽':'등록한 원문')+'</small></span></button>').join('')+'</div>':'<p class="notice">PDF에서 근거를 먼저 저장하세요.</p>'));
-  $$('[data-note]',box).forEach(b=>b.onclick=()=>{closeModal();insertNote(notes.find(n=>n.id===b.dataset.note));});
+  editor.remember();
+  const box=modal('자료 찾아 인용','<label class="field">제목 · 저자 · 키워드<input id="citeQuery" type="search" placeholder="이 프로젝트의 자료에서 찾기"></label><div class="options" id="citeChoices"></div>');
+  const query=$('#citeQuery',box),list=$('#citeChoices',box);
+  function draw(){
+    const tokens=query.value.toLocaleLowerCase().trim().split(/\s+/);
+    const includes=values=>tokens.every(t=>values.join(' ').toLocaleLowerCase().includes(t));
+    const papers=current.papers.filter(d=>includes([d.meta.title,d.filename,d.meta.doi,d.meta.authors,d.details?.agency,d.reading?.keywords,d.details?.keywords,d.details?.url]));
+    const notes=current.notes.filter(n=>includes([n.quote,n.memo,n.claim,lib.paper(n.paperId)?.meta.title]));
+    list.innerHTML=papers.map(d=>'<button class="citation-choice" data-insert-paper="'+esc(d.id)+'"><span>'+esc(d.meta.title||d.filename||d.meta.doi||d.details.url||'제목 확인 필요')+'<br><small>'+esc([d.meta.authors||d.details.agency,d.meta.year].filter(Boolean).join(' · '))+'</small></span></button>').join('')+
+      (notes.length?'<details><summary>저장한 근거에서 인용 · '+notes.length+'개</summary>'+notes.map(n=>'<button data-note="'+esc(n.id)+'">'+esc(n.quote||n.memo||n.claim)+' · '+(n.page?'PDF '+n.page+'쪽':'원문 메모')+'</button>').join('')+'</details>':'');
+    if(!papers.length&&!notes.length)list.innerHTML='<p class="small">'+(current.papers.length?'일치하는 자료가 없습니다.':'인용할 자료를 먼저 가져오세요.')+'</p><button class="outline" data-open-import>논문 가져오기</button>';
+    list.onclick=e=>{
+      const b=e.target.closest('button');if(!b)return;
+      closeModal();
+      if(b.hasAttribute('data-open-import'))openImport();
+      else if(b.dataset.insertPaper)citePaper(lib.paper(b.dataset.insertPaper));
+      else if(b.dataset.note)insertNote(current.notes.find(n=>n.id===b.dataset.note));
+    };
+  }
+  query.oninput=draw;draw();query.focus();
 }
-function showCitation(id,remove) {
-  const n=current.notes.find(n=>n.id===id);if(!n)return;
-  const box=modal('인용한 근거','<p>'+esc(n.quote||n.memo)+'</p><p class="small">'+esc(lib.paper(n.paperId).meta.title)+' · '+(n.page?'PDF '+n.page+'쪽':'등록한 원문')+' '+esc(n.label)+'</p><div class="actions"><button id="removeCite" class="outline danger-text">이 인용 빼기</button><button id="jump" class="primary">원문 열기</button></div>');
-  $('#jump',box).onclick=()=>{closeModal();lib.open(n.paperId,n.page,n);};
+function showCitation(run,remove){
+  const note=run.cite?current.notes.find(n=>n.id===run.cite):null;
+  const paper=lib.paper(run.paperId||note?.paperId);
+  const intact=paper && (!run.cite || note?.paperId===paper.id);
+  const box=modal('본문 인용','<p>'+esc(intact?(paper.meta.title||paper.filename||paper.meta.doi||paper.details.url):'인용 연결 확인 필요')+'</p>'+
+    (note?'<p>'+esc(note.quote||note.memo)+'</p><p class="small">'+esc([note.page?'PDF '+note.page+'쪽':'',note.label].filter(Boolean).join(' · '))+'</p>':'')+
+    '<div class="actions"><button id="removeCite" class="outline danger-text">이 인용 빼기</button>'+(intact?'<button id="jump" class="primary">인용한 자료 열기</button>':'')+'</div>');
+  if(intact)$('#jump',box).onclick=()=>{closeModal();lib.open(paper.id,note?note.page:1,note);};
   $('#removeCite',box).onclick=()=>{closeModal();remove();};
 }
 async function copy(mode){
   if(!current)return;
+  const review=exportReview(current);
+  if(review.broken.length || (mode!=='para' && review.partial.length)){exportDialog();return;}
   const data=outputs(current,mode,editor.active);if(!data.text.trim()){toast('복사할 내용이 없습니다.');return;}
   try{await copyOutput(data);toast('서식을 포함해 복사했습니다.');}catch(e){toast(e.message,true);}
 }
-function exportDialog(){
-  const p=current, {entries}=bibliography(p);
-  const issues=entries.map(d=>({d,miss:metadataGaps(d)})).filter(x=>x.miss.length);
-  const box=modal('원고 내보내기','<p class="small">'+esc(p.name)+' · '+styles[p.style].name+' · 인용 문헌 '+entries.length+'편</p><div class="options"><button data-copy="para">'+icon('copy')+'문단 복사</button><button data-copy="refs">'+icon('list')+'참고문헌만 복사</button><button data-copy="all">'+icon('copy')+'원고 + 참고문헌 복사</button><button id="tex">'+icon('code')+'LaTeX 파일 내려받기 (.zip)</button></div><p class="small">ZIP 안의 manuscript.tex와 references.bib를 함께 사용하세요. 컴파일러는 XeLaTeX를 선택하세요.</p>'+(issues.length?'<details><summary class="warn">서지정보 검토 · '+issues.length+'편에 미입력 항목이 있습니다</summary>'+issues.map(({d,miss})=>'<p class="review-fields">'+esc(d.meta.title||d.filename)+' · '+esc(miss.join(', '))+'</p>').join('')+'</details>':''));
-  $$('[data-copy]',box).forEach(b=>b.onclick=async()=>{await copy(b.dataset.copy);closeModal();});
-  $('#tex',box).onclick=()=>{const files=Object.fromEntries(Object.entries(latexFiles(p)).map(([name,s])=>[name,strToU8(s)]));download(new Blob([zipSync(files)],{type:'application/zip'}),safeName(p.name)+'-LaTeX.zip');closeModal();};
-}
+function exportDialog(){setStage('review');}
 async function backup(){
   if(!gate())return;
   if(!current)return;const p=clone(current), copies=new Map(assets);
@@ -191,14 +236,15 @@ async function restore(f){
 $('#projects').onclick=()=>projects().catch(e=>toast(e.message,true));$('#projectSettings').onclick=settings;$('#styleButton').onclick=settings;$('#backup').onclick=backup;
 $('#closeModal').onclick=closeModal;$('#restore').onclick=()=>{if(gate())$('#backupInput').click();};
 $('#backupInput').onchange=e=>{const f=e.target.files[0];e.target.value='';restore(f);};
-$('#addPDF').onclick=()=>{if(gate())$('#fileInput').click();};$('#fileInput').onchange=e=>{const files=[...e.target.files];e.target.value='';importPDFs(files);};
+$('#addPDF').onclick=()=>{if(gate())$('#fileInput').click();};$('#fileInput').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)openImport(files);};
 $('#addPara').onclick=()=>editor.add();$('#chooseCitation').onclick=chooseCitation;$('#copyPara').onclick=()=>copy('para');$('#copyAll').onclick=()=>copy('all');$('#export').onclick=exportDialog;
 window.addEventListener('beforeunload',e=>{if(saved<generation||busy){e.preventDefault();e.returnValue='';}});
 $('#homeButton').onclick=async()=>{if(!gate())return;try{await flush();lib.release();showScreen(false);history.replaceState(null,'',location.pathname+location.search);current=null;}catch(e){toast(e.message,true);}};
 $('#newManuscript').onclick=createForm;$('#openManuscript').onclick=()=>projects().catch(e=>toast(e.message,true));
-$('#addRecord').onclick=addRecord;
-$('#questionText').oninput=e=>{current.question=e.target.value;changed();};$('#goEvidence').onclick=()=>setStage('evidence');
-$('#nextStage').onclick=()=>setStage(current.stage==='evidence'?'draft':'review');$('#finalExport').onclick=exportDialog;
+$('#addRecord').onclick=addRecord;$('#importPapers').onclick=openImport;
+$('#resumeDraft').onclick=()=>{setStage('draft');const pos=editor.currentOffsets();if(pos)editor.select(pos.start,pos.end);};
+$('#questionText').oninput=e=>{current.question=e.target.value;changed();};
+$('#nextStage').onclick=()=>setStage(current.stage==='evidence'?'draft':'review');
 $('#compare').onclick=()=>showCompare(current,n=>lib.open(n.paperId,n.page,n));
 $('#outline').onclick=()=>editOutline(current,()=>{editor.render();changed();});
 $('#activeSection').onchange=e=>{current.activeSection=e.target.value;ensureSection(current);orderParagraphs(current);editor.render(true);changed();};
