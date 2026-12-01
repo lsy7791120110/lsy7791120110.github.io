@@ -1,21 +1,25 @@
+import {fieldDetails,readFieldDetails,metadataGaps} from './templates.js';
 import {clean, fields, normalizeDOI, validDOI} from './model.js';
 import {modal, closeModal, $, esc} from './ui.js';
 export const fieldNames={title:'논문 제목',authors:'저자 · 게재 순서',journal:'저널 정식명',shortJournal:'확인된 저널 약칭',year:'발행 연도',volume:'권',issue:'호',pages:'페이지 범위',articleNumber:'논문 번호',doi:'DOI'};
 export function missing(m) {
   return ['title','authors','journal','year','volume','issue',...(!m.articleNumber?['pages']:[]),'doi'].filter(k=>!m[k]).map(k=>k==='pages'?'페이지 또는 논문 번호':fieldNames[k]);
 }
-export function review(d,onSave,after) {
+export function review(d,onSave,after,project,existing=[]) {
   const field=k=>'<label class="field">'+fieldNames[k]+(k==='authors'?'<small class="muted"> · 한 줄에 한 명, 성, 이름 순</small>':'')+(k==='authors'?'<textarea rows="3" name="authors">'+esc(d.meta.authors.split(/;\s*/).join('\n'))+'</textarea>':'<input name="'+k+'" value="'+esc(d.meta[k])+'">')+'</label>';
-  const form=modal('서지정보 검토','<p class="small raw-title">PDF 원본 · '+esc(d.filename)+'</p><p class="notice">PDF에서 읽은 후보를 원문과 대조하세요. 확인되지 않은 값은 비워 둘 수 있습니다.</p><form id="metaForm">'+field('title')+field('authors')+field('journal')+field('shortJournal')+'<div class="field-grid">'+['year','volume','issue','articleNumber'].map(field).join('')+'</div>'+field('pages')+field('doi')+'<button type="button" class="outline" id="lookup">DOI로 후보 조회</button><p class="small">조회할 때 입력한 DOI만 Crossref에 보냅니다.</p><div id="lookupResult" aria-live="polite"></div><p id="missing" class="review-fields"></p><div class="actions"><button class="primary" type="submit">확인한 서지정보 저장</button></div></form>').querySelector('form');
+  const form=modal('서지정보 검토','<p class="small raw-title">'+esc(d.hasPDF===false?'링크·수기 등록 문서':'PDF 원본 · '+d.filename)+'</p><p class="notice">확인한 값만 입력하세요. DOI가 없는 문서도 저장할 수 있습니다.</p><form id="metaForm">'+fieldDetails(project,d)+field('title')+field('authors')+field('journal')+field('shortJournal')+'<div class="field-grid">'+['year','volume','issue','articleNumber'].map(field).join('')+'</div>'+field('pages')+field('doi')+'<button type="button" class="outline" id="lookup">DOI로 후보 조회</button><p class="small">조회할 때 입력한 DOI만 Crossref에 보냅니다.</p><div id="lookupResult" aria-live="polite"></div><p id="missing" class="review-fields"></p><div class="actions"><button class="primary" type="submit">확인한 서지정보 저장</button></div></form>').querySelector('form');
   const take=()=>Object.fromEntries(fields.map(k=>[k,form.elements[k].value.trim()]));
-  const update=()=>{const empty=missing(take());$('#missing',form).textContent=empty.length?'미입력 · '+empty.join(', ') : '주요 항목이 입력되었습니다.';};
+  const update=()=>{const candidate={...d,details:{...d.details},meta:take()};readFieldDetails(form,candidate);const empty=metadataGaps(candidate);$('#missing',form).textContent=empty.length?'미입력 · '+empty.join(', ') : '주요 항목이 입력되었습니다.';};
   form.addEventListener('input',update); update();
   form.onsubmit=e=>{
     e.preventDefault();const m=take();m.doi=normalizeDOI(m.doi);
     if(m.doi && !validDOI(m.doi)) {form.elements.doi.setCustomValidity('10.으로 시작하는 DOI를 확인하세요.');form.elements.doi.reportValidity();return;}
     m.authors=m.authors.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean).join('; ');
-    d.meta=m;d.confirmed=true;closeModal();onSave();after?.();
+    const duplicate=m.doi && existing.find(x=>x.id!==d.id && normalizeDOI(x.meta.doi||'').toLowerCase()===m.doi.toLowerCase());
+    if(duplicate && !confirm('이 프로젝트에 같은 DOI의 자료가 있습니다. 두 자료를 유지하고 같은 문헌 번호를 사용할까요?'))return;
+    readFieldDetails(form,d);d.meta=m;d.confirmed=true;closeModal();onSave();after?.();
   };
+  if(d.hasPDF===false)form.elements.title.required=true;
   form.elements.doi.oninput=()=>form.elements.doi.setCustomValidity('');
   $('#lookup',form).onclick=async(e)=>{
     const btn=e.currentTarget, target=$('#lookupResult',form), doi=normalizeDOI(form.elements.doi.value);

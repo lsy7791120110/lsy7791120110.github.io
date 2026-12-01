@@ -6,6 +6,7 @@ const idOK = v => isText(v) && /^[\w-]{1,100}$/.test(v);
 export async function makeBackup(p, assets) {
   const files = Object.create(null), indexes = {};
   for (const paper of p.papers) {
+    if(paper.hasPDF===false)continue;
     const a = assets.get(paper.id);
     if (!a) throw Error('원본 PDF를 찾지 못해 백업을 중단했습니다.');
     files['pdf/' + paper.id + '.pdf'] = [new Uint8Array(await a.blob.arrayBuffer()),{level:0}];
@@ -32,14 +33,20 @@ export async function readBackup(file) {
   const assets = [];
   for (const d of p.papers) {
     const bytes = files['pdf/' + d.id + '.pdf'], pages = indexes[d.id];
-    if (!bytes || !strFromU8(bytes.subarray(0,1024)).includes('%PDF-') || !Array.isArray(pages) || !pages.length || !d.meta || !fields.every(k=>isText(d.meta[k])) || !isText(d.filename) || !isText(d.sourceTitle) || !isText(d.hash) || typeof d.confirmed!=='boolean') invalid();
+    if (!d.meta || !fields.every(k=>isText(d.meta[k])) || !isText(d.filename) || !isText(d.sourceTitle) || !isText(d.hash) || typeof d.confirmed!=='boolean') invalid();
+    if(d.hasPDF===false){if(bytes || pages)invalid();continue;}
+    if(!bytes || !strFromU8(bytes.subarray(0,1024)).includes('%PDF-') || !Array.isArray(pages) || !pages.length)invalid();
     for (const page of pages) if (!page || !Array.isArray(page.blocks) || !page.blocks.every(isText) || typeof page.review !== 'boolean') invalid();
     const digest = await hashBytes(bytes);
     if (digest !== d.hash) throw Error('백업 속 PDF가 원본과 일치하지 않습니다.');
     assets.push({projectId:p.id,paperId:d.id,pages,blob:new Blob([bytes],{type:'application/pdf'})});
   }
-  for (const n of p.notes) if (!idOK(n.paperId) || !Number.isInteger(n.page) || n.page < 1 || n.page > (indexes[n.paperId]?.length || 0) || !p.papers.some(d=>d.id===n.paperId) || ![n.quote,n.memo,n.label].every(isText)) invalid();
+  for (const n of p.notes) if (!idOK(n.paperId) || !Number.isInteger(n.page) || n.page < (p.papers.find(d=>d.id===n.paperId)?.hasPDF===false?0:1) || n.page > (indexes[n.paperId]?.length || 0) || !p.papers.some(d=>d.id===n.paperId) || ![n.quote,n.memo,n.label].every(isText)) invalid();
   for (const s of p.paragraphs) if (!Array.isArray(s.runs) || !s.runs.every(r=>isText(r) || (r && notes.has(r.cite)))) invalid();
+  if(p.sections && (!Array.isArray(p.sections)||!p.sections.length||!p.sections.every(s=>s&&idOK(s.id)&&isText(s.title)&&isText(s.prompt))))invalid();
+  if(p.sections)uniqueIds(p.sections);
+  if(p.target && (!isText(p.target.name)||!isText(p.target.url)))invalid();
+  if(p.question!==undefined && !isText(p.question))invalid();
   return {p,assets};
 }
 export async function hashBytes(bytes) {

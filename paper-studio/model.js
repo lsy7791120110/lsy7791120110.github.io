@@ -27,11 +27,12 @@ export function bibliography(p) {
   const entries = [], numbers = new Map(), byPaper = new Map();
   for (const para of p.paragraphs) for (const run of para.runs) {
     if (typeof run === 'string') continue;
-    const paper = papers.get(notes.get(run.cite)?.paperId);
+    const note=notes.get(run.cite);
+    const paper = note && (!run.paperId || run.paperId===note.paperId) && papers.get(run.paperId || note.paperId);
     if (!paper) continue;
     const m = paper.meta;
     const key = paper.confirmed && m.doi ? 'doi/' + normalizeDOI(m.doi).toLowerCase() :
-      paper.confirmed && m.title && m.authors && m.year ? [m.title,m.authors,m.year].map(clean).join('/') : paper.id;
+      (!paper.kind || paper.kind==='article') && paper.confirmed && m.title && m.authors && m.year ? [m.title,m.authors,m.year].map(clean).join('/') : paper.id;
     if (!byPaper.has(key)) { entries.push(paper); byPaper.set(key, entries.length); }
     numbers.set(run.cite, byPaper.get(key));
   }
