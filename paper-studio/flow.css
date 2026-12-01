@@ -189,3 +189,14 @@
 }
 
 @media(max-width: 550px) { .backup-origin { display: none; } .searchbox input { font-size: 1rem; } }
+
+.reference-tools{display:grid;gap:.6rem;margin:.25rem 0 .75rem;padding:.7rem;border:1px solid var(--line,#dfe6ee);border-radius:.65rem;min-width:0}
+.reference-tools[hidden]{display:none}
+.reference-tools>input,.reference-filters select{min-width:0;max-width:100%;font-size:.875rem}
+.reference-filters{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.reference-filters select{max-width:100%}
+.reference-export summary{cursor:pointer;font-size:.875rem}
+.reference-export>div{margin:.5rem 0}
+.reference-export small{display:block}
+.doc-title,.doc-card .tag,.doc-card .source-link{overflow-wrap:anywhere;max-width:100%}
+#referenceMore{margin-top:.65rem}

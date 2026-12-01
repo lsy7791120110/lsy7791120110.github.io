@@ -2,6 +2,7 @@ import {clean,doiKey,fields,normalizeDOI,uid,validDOI} from './model.js?v=4';
 import {webURL} from './project.js?v=4';
 import {lookupDOI} from './crossref.js?v=4';
 import {parseImportText} from './bib-import.js?v=4';
+import {isRIS,readRIS} from './ris.js?v=1';
 import {hashBytes} from './backup.js?v=4';
 import {inspectPDF} from './pdf.js?v=4';
 import {documentKinds} from './templates.js?v=4';
@@ -47,12 +48,12 @@ async function pdfRow(file,tick) {
 }
 function markDuplicates(rows,project) {
   const dois=new Map(),hashes=new Set(),links=new Set(),bibInputs=new Set();
-  const bibKey=d=>!doiKey(d.meta.doi) && /^@\w+\s*[({]/.test(d.importRaw||'') && d.importRaw.trim().replace(/\s+/g,' ');
+  const bibKey=d=>!doiKey(d.meta.doi) && (/^@\w+\s*[({]/.test(d.importRaw||'') || isRIS(d.importRaw||'')) && d.importRaw.trim().replace(/\s+/g,' ');
   const urlKey=d=>!doiKey(d.meta.doi) && !d.hasPDF && webURL(d.details?.url)?.replace(/#.*$/,'');
   for(const d of project.papers){if(doiKey(d.meta.doi))dois.set(doiKey(d.meta.doi),'프로젝트에 등록된 DOI');if(d.hash)hashes.add(d.hash);if(urlKey(d))links.add(urlKey(d));if(bibKey(d))bibInputs.add(bibKey(d));}
   for(const r of rows){
     const d=r.paper,key=doiKey(d.meta.doi),url=urlKey(d),bib=bibKey(d);
-    r.duplicate=(key&&dois.get(key))||(d.hash&&hashes.has(d.hash)&&'같은 PDF 파일')||(url&&links.has(url)&&'같은 공식 URL')||(bib&&bibInputs.has(bib)&&'같은 BibTeX 항목')||'';
+    r.duplicate=(key&&dois.get(key))||(d.hash&&hashes.has(d.hash)&&'같은 PDF 파일')||(url&&links.has(url)&&'같은 공식 URL')||(bib&&bibInputs.has(bib)&&'같은 서지 레코드')||'';
     if(r.duplicate)continue;
     if(key)dois.set(key,'목록에 반복된 DOI');
     if(d.hash)hashes.add(d.hash);if(url)links.add(url);if(bib)bibInputs.add(bib);
@@ -77,7 +78,8 @@ function metadataInputs(row){
 export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
   const box=modal('논문 가져오기','<p class="small">찾은 자료를 붙여넣고, 저장할 문헌과 지금 인용할 문헌을 고르세요.</p>'+
     '<button class="textbtn" id="copyPrompt">'+icon('copy',15)+'AI에 요청할 문구 복사</button>'+
-    '<label class="field">DOI · 공식 URL · BibTeX<textarea id="importText" rows="5" placeholder="DOI 또는 공식 링크를 한 줄에 하나씩 붙여넣으세요. BibTeX 항목도 함께 넣을 수 있습니다.">'+esc(project.importText||'')+'</textarea></label>'+
+    '<label class="field">DOI · 공식 URL · BibTeX · RIS<textarea id="importText" rows="5" placeholder="DOI 또는 공식 링크를 한 줄에 하나씩 붙여넣으세요. BibTeX를 붙여넣거나 아래에서 RIS를 불러올 수 있습니다.">'+esc(project.importText||'')+'</textarea></label>'+
+    '<label class="field">EndNote·Zotero에서 내보낸 RIS 파일<input type="file" id="importRIS" accept=".ris,.txt,text/plain,application/x-research-info-systems"></label>'+
     '<label class="field">PDF 함께 가져오기<input type="file" id="importPDFs" accept=".pdf,application/pdf" multiple></label>'+
     '<div class="preview-action"><button class="primary" id="previewImport">'+icon('list')+'미리보기 · DOI 조회</button><small>조회할 때 DOI만 Crossref에 보냅니다.</small></div>'+
     '<p id="importProgress" role="status" class="small"></p><div id="importRows"></div><div id="batchButtons" hidden><p class="small">인용할 위치를 지정하지 않았다면 현재 문단 끝에 넣습니다.</p><div class="actions"><button class="outline" id="saveImport">선택한 항목 저장</button><button class="primary" id="citeImport">저장하고 현재 커서에 인용</button></div></div>');
@@ -92,6 +94,20 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
   $('#modal').addEventListener('close',()=>{if(!box.contains(area)||!$('#modal').open)stop();},{once:true});
   function invalidate(){stop();rows=[];list.replaceChildren();buttons.hidden=true;preview.disabled=false;progress.textContent='';saveDraft(area.value);}
   area.oninput=invalidate;files.onchange=invalidate;
+  $('#importRIS',box).onchange=async event=>{
+    const file=event.target.files[0];event.target.value='';
+    if(!file)return;
+    try{
+      if(file.size>5000000)throw Error('RIS 파일은 5MB 이하로 나눠 주세요.');
+      const source=await file.text();
+      if(!box.contains(area)||!$('#modal').open)return;
+      if(!isRIS(source))throw Error('RIS 형식을 확인하세요. EndNote에서 RefMan (RIS)으로 내보내면 됩니다.');
+      if(area.value.trim()&&!isRIS(area.value))throw Error('입력한 DOI 또는 BibTeX를 먼저 처리한 뒤 RIS를 가져오세요.');
+      area.value=[area.value.trim(),source.trim()].filter(Boolean).join('\n\n');invalidate();
+      progress.textContent='RIS를 불러왔습니다. 미리보기에서 저장할 문헌을 확인하세요.';
+    }catch(error){if(box.contains(area)&&$('#modal').open)progress.textContent=error.message;}
+  };
+
   $('#copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText(aiPrompt);toast('AI에 요청할 문구를 복사했습니다.');}catch{area.insertAdjacentHTML('beforebegin','<p class="notice">'+esc(aiPrompt)+'</p>');}};
   function update(){
     markDuplicates(rows,project);
@@ -130,8 +146,9 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
   }
   preview.onclick=async()=>{
     stop();const seq=run;controller=new AbortController();
-    const selectedFiles=[...files.files],text=area.value.replace(/^\s*```(?:bib(?:tex)?|text|markdown)?\s*$/gim,'');
-    rows=parseImportText(text).map(rowFrom);buttons.hidden=true;list.replaceChildren();
+    const selectedFiles=[...files.files],text=area.value.replace(/^\s*```(?:bib(?:tex)?|text|markdown|ris)?\s*$/gim,'');
+    const ris=isRIS(text);
+    rows=(ris?readRIS(text):parseImportText(text)).map(rowFrom);buttons.hidden=true;list.replaceChildren();
     if(!rows.length&&!selectedFiles.length){progress.textContent='DOI·공식 링크·BibTeX를 붙여넣거나 PDF를 선택하세요.';return;}
     preview.disabled=true;
     try{
@@ -150,7 +167,12 @@ export function importDialog(project,{save,saveDraft,initialFiles=[]}) {
           if(!valid(seq))return;
           if(r.paper.meta.title && data.title && clean(r.paper.meta.title)!==clean(data.title)){
             r.error=true;r.message='입력 제목과 DOI 제목이 다릅니다. DOI 쪽 제목은 “'+data.title+'”입니다. 원문과 대조하세요.';
-          }else{for(const [k,v] of Object.entries(data))if(v)r.paper.meta[k]=v;r.lookup=true;}
+          }else{
+            const conflicts=ris && ['authors','journal','year','volume','issue','pages','articleNumber'].some(k=>r.paper.meta[k] && data[k] && clean(r.paper.meta[k])!==clean(data[k]));
+            for(const [k,v] of Object.entries(data))if(v&&(!ris||!r.paper.meta[k]))r.paper.meta[k]=v;
+            r.lookup=!conflicts;
+            if(conflicts)r.message='RIS와 Crossref의 서지정보가 일부 다릅니다. 기존 값을 보존했으니 원문과 대조하세요.';
+          }
         }catch{if(!valid(seq))return;r.error=true;r.message='DOI 조회 실패 · 입력은 보존했습니다. 직접 입력하거나 확인 필요 상태로 저장하세요.';}
       }
       if(!valid(seq))return;

@@ -1,3 +1,4 @@
+import {keywords,filtered,exportRIS} from './library-tools.js?v=1';
 import {mountTextLayer} from './selection.js?v=4';
 import {documentKinds} from './templates.js?v=4';
 import {webURL} from './project.js?v=4';
@@ -19,6 +20,12 @@ const edition=d=>[d.details?.version,d.meta.year].filter(Boolean).join(' · ');
 export class Library {
   constructor(get,assets,onChange,cite,upload,actions) {
     this.get=get;this.assets=assets;this.onChange=onChange;this.cite=cite;this.upload=upload;this.actions=actions;
+    this.controls=$('#referenceTools');this.filters={};this.visible=20;
+    const search=$('#referenceQuery'),scope=$('#referenceScope'),tag=$('#referenceTag');
+    const filter=()=>{this.filters={query:search.value,scope:scope.value,tag:tag.value};this.visible=20;this.list();};
+    search.oninput=filter;scope.onchange=filter;tag.onchange=filter;
+    $('#risExportCited').onclick=()=>exportRIS(this.get(),'cited');
+    $('#risExportAll').onclick=()=>exportRIS(this.get(),'all');
     this.body=$('#libraryBody');this.ticket=0;this.query='';this.resultsOpen=false;
     const field=$('#query');
     field.oninput=()=>{
@@ -38,6 +45,7 @@ export class Library {
     this.body.addEventListener('drop',e=>{e.preventDefault();this.body.classList.remove('dragging');if(e.dataTransfer.files.length)upload([...e.dataTransfer.files]);});
   }
   reset() {
+    this.filters={};this.visible=20;$('#referenceQuery').value='';$('#referenceScope').value='';$('#referenceTag').value='';
     this.release();this.view=null;this.tab='library';this.query='';this.resultsOpen=false;this.limit=25;this.progress='';this.render();
   }
   release() {this.sizeObserver.disconnect();this.cleanLayer?.();this.cleanLayer=null;this.ticket++;this.task?.cancel();this.task=null;const old=this.pdfPromise;this.pdfPromise=null;this.pdfId=null;old?.then(d=>d.destroy()).catch(()=>{});}
@@ -58,7 +66,7 @@ export class Library {
     this.recordPosition();
     $$('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(!this.view && b.dataset.tab===this.tab)));
     $('#query').value=this.query;this.results();
-    this.body.dataset.reader=String(!!this.view);
+    this.body.dataset.reader=String(!!this.view);this.controls.hidden=!!this.view||this.tab!=='library'||!this.get().papers.length;
     if(this.view){this.viewer();return;}
     if(this.tab==='notes')this.notes();else this.list();
   }
@@ -66,7 +74,16 @@ export class Library {
     const p=this.get(), progress=this.progress?'<p class="busy" role="status">'+esc(this.progress)+'</p>':'';
     if(!p.papers.length){this.body.innerHTML=progress+'<button class="drop" id="dropzone"><span class="head-icon">'+icon('library',24)+'</span><strong>첫 문헌 가져오기</strong><small>DOI·공식 링크·BibTeX를 붙여넣거나 PDF를 선택하세요</small></button>';
       $('#dropzone').onclick=()=>$('#importPapers').click();return;}
-    this.body.innerHTML=progress+'<div class="scroll-results">'+p.papers.map(d=>this.paperCard(d)).join('')+'</div>';
+    const tags=new Map();for(const d of p.papers)for(const k of keywords(d))tags.set(k.normalize('NFKC').toLocaleLowerCase(),k);
+    const picker=$('#referenceTag');
+    picker.replaceChildren(new Option('모든 태그',''),...[...tags].sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([k,v])=>new Option(v,k)));
+    picker.value=tags.has(this.filters.tag)?this.filters.tag:'';
+    this.filters.tag=picker.value;
+    const matches=filtered(p,this.filters);
+    $('#referenceTotal').textContent=matches.length+' / '+p.papers.length+'건';
+    this.body.innerHTML=progress+'<div class="scroll-results">'+(matches.length?matches.slice(0,this.visible).map(d=>this.paperCard(d)).join(''):'<p class="small">조건에 맞는 자료가 없습니다.</p>')+'</div>'+
+      (matches.length>this.visible?'<button type="button" class="outline" id="referenceMore">20건 더 보기</button>':'');
+    const more=$('#referenceMore');if(more)more.onclick=()=>{const count=this.visible;this.visible+=20;this.list();($$('.doc-title',this.body)[count]||$('#referenceQuery')).focus();};
     for(const card of $$('.doc-card',this.body)){
       const d=this.paper(card.dataset.paper);
       $('.doc-title',card).onclick=()=>this.open(d.id);
@@ -98,6 +115,7 @@ export class Library {
       (hasTitle && link?'<div class="small">'+link+'</div>':'')+'</div></div>'+
       '<div class="btnrow"><span class="tag">'+esc(hasPDF?'PDF '+pages.length+'쪽':(documentKinds[d.kind]||'문헌'))+'</span><span class="tag" data-cited></span>'+
       (pages.some(pg=>pg.review)?'<span class="badge-warn">원문 확인 필요</span>':'')+
+      keywords(d).slice(0,5).map(k=>'<span class="tag">'+esc(k)+'</span>').join('')+
       (!d.confirmed?'<span class="badge-warn">서지정보 확인 필요</span>':'')+'</div>'+noteSummary+
       '<div class="btnrow"><button class="soft" data-cite-paper>'+icon('quote',15)+'본문에 인용</button>'+
       '<button class="textbtn metadata">'+icon('settings',15)+(d.confirmed?'서지정보 편집':'서지 후보 검토')+'</button>'+

@@ -9,7 +9,7 @@
   <title>소연의 논문 작업실</title>
   <link rel="icon" href="./book.svg?v=7" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=7">
-  <link rel="stylesheet" href="./flow.css?v=7">
+  <link rel="stylesheet" href="./flow.css?v=8">
   <link rel="stylesheet" href="./selection.css?v=5">
   <link rel="stylesheet" href="./templates.css?v=4">
   <link rel="stylesheet" href="./editor.css?v=6">
@@ -50,7 +50,8 @@
             <span class="launch-detail">저장된 원고를 열거나 백업을 복원합니다.</span>
           </button>
         </div>
-        <p class="home-privacy"><span data-icon="lock" data-size="16"></span>이 브라우저에 자동 저장됩니다. 다른 기기에서 이어 쓰려면 백업 파일을 가져오세요.</p>
+        <button type="button" class="textbtn" id="openExamples"><span data-icon="paper" data-size="16"></span>자료가 채워진 예시 보기</button>
+        <p class="home-privacy"><span data-icon="lock" data-size="16"></span>원고·참고문헌·PDF는 이 브라우저에만 자동 저장됩니다. 사이트 데이터를 지우기 전에 백업하세요. 다른 기기에서는 백업 파일을 복원해 이어 쓸 수 있습니다.</p>
         <p id="homeError" class="save-problem" role="alert" hidden></p>
       </div>
     </section>
@@ -82,6 +83,15 @@
               <div id="results" aria-label="원문 검색 결과" hidden></div>
             </div>
             <nav class="tabs" aria-label="자료 보기"><button data-tab="library" aria-pressed="true">자료 목록 <b id="paperCount">0</b></button><button data-tab="notes" aria-pressed="false">근거 메모 <b id="noteCount">0</b></button></nav>
+            <section id="referenceTools" class="reference-tools" aria-label="현재 프로젝트 자료 필터" hidden>
+              <input id="referenceQuery" type="search" aria-label="서지정보 찾기" placeholder="제목·저자·DOI·태그 찾기">
+              <div class="reference-filters">
+                <select id="referenceScope" aria-label="자료 상태"><option value="">모든 자료</option><option value="cited">인용됨</option><option value="uncited">미인용</option><option value="review">서지 확인 필요</option><option value="pdf">PDF 연결됨</option></select>
+                <select id="referenceTag" aria-label="자료 태그"><option value="">모든 태그</option></select>
+                <small id="referenceTotal" role="status"></small>
+              </div>
+              <details class="reference-export"><summary>EndNote용 RIS 내보내기</summary><div class="btnrow"><button type="button" class="outline" id="risExportCited">인용한 문헌만</button><button type="button" class="outline" id="risExportAll">프로젝트 전체 문헌</button></div><small>RIS는 서지정보만 옮깁니다. 원고와 PDF는 프로젝트 백업을 사용하세요.</small></details>
+            </section>
             <div id="libraryBody"></div>
             <details id="questionPanel" class="question-fold"><summary>연구 질문 메모</summary><label for="questionText">이 논문으로 답하고 싶은 질문</label><textarea id="questionText" rows="2"></textarea></details>
           </section>
@@ -112,6 +122,6 @@
   <input hidden id="backupInput" type="file" accept=".zip,.soyeon,application/zip">
   <div id="toast" role="status" hidden></div>
   <noscript>이 작업실을 사용하려면 브라우저에서 JavaScript를 허용하세요.</noscript>
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>

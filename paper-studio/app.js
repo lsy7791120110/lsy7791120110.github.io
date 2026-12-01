@@ -7,11 +7,11 @@ import {makeBackup,readBackup,hashBytes} from './backup.js?v=4';
 import {inspectPDF} from './pdf.js?v=4';
 import {reference,refLabel,styles,outputs,copyOutput} from './format.js?v=4';
 import {renderFieldControl,readFieldControl,fieldDisplay} from './field-input.js?v=4';
-import {importDialog} from './importer.js?v=4';
+import {importDialog} from './importer.js?v=5';
 import {renderExports} from './export-panel.js?v=4';
 import {exportReview} from './export-data.js?v=4';
 import {Editor} from './editor.js?v=4';
-import {Library} from './library.js?v=4';
+import {Library} from './library.js?v=5';
 import {review} from './metadata.js?v=4';
 import {$,$$,icon,esc,decorate,toast,modal,closeModal,download,safeName} from './ui.js?v=4';
 
@@ -114,10 +114,10 @@ function createForm(){
     try{const p=prepareProject({...project(name),...readFieldControl(form),sections:thesisSections(form.elements.outline.value)});await commit(p,0);await switchTo(p.id);}catch(e){toast(e.message,true);}finally{btn.disabled=false;}
   };
 }
-async function projects(){
+async function projects(showExamples=false){
   if(!gate())return;
   const all=await listProjects();
-  const box=modal('기존 원고 열기','<div class="project-list">'+(all.length?all.sort((a,b)=>b.updated-a.updated).map(p=>'<div class="project-row '+(p.id===current?.id?'active-project':'')+'"><button class="project-link" data-id="'+esc(p.id)+'">'+esc(p.name)+'</button><span class="small">'+esc(fieldDisplay(p))+' · 자료 '+p.papers.length+'건 · 근거 '+p.notes.length+'개</span></div>').join(''):'<p class="small">이 브라우저에 저장한 원고가 없습니다.</p>')+'</div><div class="btnrow"><button id="restoreHere" class="outline">'+icon('restore')+'백업 파일 가져오기</button><button id="newHere" class="textbtn">'+icon('plus')+'새 원고</button></div><hr class="sectionline"><details><summary>공개 자료로 만든 예시 원고</summary><p class="small">원문과 근거가 들어 있는 예시를 이 브라우저의 새 프로젝트로 엽니다.</p><div class="sample-row"><button class="outline" data-example="regulatory">규제과학 예시</button><button class="outline" data-example="ai">AI 신약개발 예시</button></div></details>');
+  const box=modal('기존 원고 열기','<div class="project-list">'+(all.length?all.sort((a,b)=>b.updated-a.updated).map(p=>'<div class="project-row '+(p.id===current?.id?'active-project':'')+'"><button class="project-link" data-id="'+esc(p.id)+'">'+esc(p.name)+'</button><span class="small">'+esc(fieldDisplay(p))+' · 자료 '+p.papers.length+'건 · 근거 '+p.notes.length+'개</span></div>').join(''):'<p class="small">이 브라우저에 저장한 원고가 없습니다.</p>')+'</div><div class="btnrow"><button id="restoreHere" class="outline">'+icon('restore')+'백업 파일 가져오기</button><button id="newHere" class="textbtn">'+icon('plus')+'새 원고</button></div><hr class="sectionline"><details '+(showExamples?'open':'')+'><summary>공개 자료로 만든 예시 원고</summary><p class="small">원문과 근거가 들어 있는 예시를 이 브라우저의 새 프로젝트로 엽니다.</p><div class="sample-row"><button class="outline" data-example="regulatory">규제과학 예시</button><button class="outline" data-example="ai">AI 신약개발 예시</button></div></details>');
   $$('.project-link',box).forEach(b=>b.onclick=()=>switchTo(b.dataset.id));
   $('#restoreHere').onclick=()=>$('#backupInput').click();$('#newHere').onclick=createForm;
   $$('[data-example]',box).forEach(b=>b.onclick=async()=>{
@@ -276,6 +276,7 @@ $('#addPara').onclick=()=>editor.add();$('#chooseCitation').onclick=chooseCitati
 window.addEventListener('beforeunload',e=>{if(saved<generation||busy){e.preventDefault();e.returnValue='';}});
 $('#homeButton').onclick=async()=>{if(!gate())return;try{await flush();lib.release();showScreen(false);history.replaceState(null,'',location.pathname+location.search);current=null;}catch(e){toast(e.message,true);}};
 $('#newManuscript').onclick=createForm;$('#openManuscript').onclick=()=>projects().catch(e=>toast(e.message,true));
+$('#openExamples').onclick=()=>projects(true).catch(e=>toast(e.message,true));
 $('#addRecord').onclick=addRecord;$('#importPapers').onclick=openImport;
 $('#resumeDraft').onclick=()=>{setStage('draft');const pos=editor.currentOffsets();if(pos)editor.select(pos.start,pos.end);};
 $('#questionText').oninput=e=>{current.question=e.target.value;changed();};
