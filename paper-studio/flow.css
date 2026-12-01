@@ -19,7 +19,7 @@
 .home-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 28px; }
 .home-actions button { padding: 22px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0; border: 1px solid var(--line); border-radius: 14px; min-height: 150px; background: var(--paper); }
 .home-actions button:hover { background: var(--wash); border-color: var(--line-strong); }
-.home-actions #newManuscript { background: var(--soft); border-color: var(--line-strong); }
+.home-actions #newManuscript { background: var(--soft); border-color: var(--accent-border); }
 .home-actions #newManuscript:hover { background: var(--accent-fill); }
 .launch-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: var(--wash); border: 1px solid var(--line); border-radius: 11px; color: var(--accent); margin-bottom: 14px; }
 #newManuscript .launch-icon { background: var(--paper); }
