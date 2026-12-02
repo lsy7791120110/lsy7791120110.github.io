@@ -1,4 +1,4 @@
-import {figureKey} from './figures.js?v=10';
+import {figureKey} from './figures.js?v=11';
 let db;
 const doRequest = request => new Promise((resolve,reject)=>{
   request.onsuccess = () => resolve(request.result);

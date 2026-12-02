@@ -1,3 +1,4 @@
+import {pageLayout} from './page-layout.js?v=11';
 import {inlineCitations, normalizeDOI} from './model.js?v=10';
 import {bibKey, exportReview, manuscriptIssue} from './export-data.js?v=10';
 
@@ -233,7 +234,7 @@ export function latexFiles(project,figures=new Map()) {
   const manuscript = String.raw`% !TeX program = xelatex
 % Compile with XeLaTeX, BibTeX, XeLaTeX, XeLaTeX (or latexmk -xelatex).
 ${entries.length ? bibliographyStyle(brackets) : ''}\documentclass[11pt]{article}
-${Object.keys(files).length ? '\\usepackage[a4paper,margin=25mm]{geometry}\n\\usepackage{graphicx}\n' : ''}\usepackage{fontspec}
+${Object.keys(files).length ? '\\usepackage[paperwidth='+pageLayout.width+'mm,paperheight='+pageLayout.height+'mm,hmargin='+pageLayout.side+'mm,vmargin='+pageLayout.vertical+'mm]{geometry}\n\\usepackage{graphicx}\n' : ''}\usepackage{fontspec}
 \setmainfont{Noto Serif CJK KR}[ItalicFeatures={FakeSlant=0.15},ItalicFont={Noto Serif CJK KR}]
 \XeTeXlinebreaklocale "ko"
 \XeTeXlinebreakskip=0pt plus 1pt

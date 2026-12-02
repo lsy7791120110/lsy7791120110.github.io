@@ -1,3 +1,4 @@
+import {pageLayout,twips} from './page-layout.js?v=11';
 import {zipSync, strToU8} from './vendor/fflate.js';
 import {escapeHTML, inlineHTML, reference, refLabel} from './format.js?v=10';
 import {plain} from './model.js?v=10';
@@ -83,7 +84,7 @@ export function createDocx(project, figures = new Map()) {
   const issue = manuscriptIssue(review);
   if (issue) throw Error(issue);
   const {entries, numbers} = review;
-  const files = {}, rels = [rel('styles', 'styles', 'styles.xml')];
+  const files = {}, rels = [rel('styles', 'styles', 'styles.xml'),rel('settings','settings','settings.xml')];
   const sections = new Map((project.sections || []).map(section => [section.id, section.title]));
   const body = [textParagraph('Title', project.title || project.name)];
   let lastSection, imageCount = 0;
@@ -108,14 +109,15 @@ export function createDocx(project, figures = new Map()) {
     body.push(textParagraph('Heading1', '참고문헌'));
     entries.forEach((paper, index) => body.push(paragraph('Bibliography', richRuns(refLabel(project, index + 1) + ' ' + reference(project, paper, true)))));
   }
-  const page = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
+  const page = '<w:sectPr><w:pgSz w:w="'+twips(pageLayout.width)+'" w:h="'+twips(pageLayout.height)+'"/><w:pgMar w:top="'+twips(pageLayout.vertical)+'" w:right="'+twips(pageLayout.side)+'" w:bottom="'+twips(pageLayout.vertical)+'" w:left="'+twips(pageLayout.side)+'" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
   files['word/document.xml'] = xmlFile('<w:document xmlns:w="' + wordNS + '" xmlns:r="' + officeRels + '" xmlns:a="' + drawingNS + '/main" xmlns:wp="' + drawingNS +
     '/wordprocessingDrawing" xmlns:pic="' + drawingNS + '/picture"><w:body>' + body.join('') + page + '</w:body></w:document>');
+  files['word/settings.xml'] = xmlFile('<w:settings xmlns:w="'+wordNS+'"><w:doNotAutoCompressPictures/></w:settings>');
   files['word/styles.xml'] = xmlFile(documentStyles());
   files['_rels/.rels'] = relationships([rel('document', 'officeDocument', 'word/document.xml')]);
   files['word/_rels/document.xml.rels'] = relationships(rels);
   files['[Content_Types].xml'] = xmlFile('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="png" ContentType="image/png"/>' +
-    '<Override PartName="/word/document.xml" ContentType="' + wordType + '.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="' + wordType + '.styles+xml"/></Types>');
+    '<Override PartName="/word/settings.xml" ContentType="' + wordType + '.settings+xml"/><Override PartName="/word/document.xml" ContentType="' + wordType + '.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="' + wordType + '.styles+xml"/></Types>');
   return new Blob([zipSync(files, {level: 4})], {type: wordType + '.document'});
 }

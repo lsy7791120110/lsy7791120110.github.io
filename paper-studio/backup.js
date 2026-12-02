@@ -1,6 +1,6 @@
 import {zipSync,unzipSync,strToU8,strFromU8} from './vendor/fflate.js';
 import {fields, uid, runText, resolvesTo} from './model.js?v=10';
-import {figureKey,figurePath,validFigure,readFigure,hashBytes} from './figures.js?v=10';
+import {figureKey,figurePath,validFigure,readFigure,hashBytes} from './figures.js?v=11';
 export {hashBytes};
 const manifest = 'project.json';
 const isText = v => typeof v === 'string';

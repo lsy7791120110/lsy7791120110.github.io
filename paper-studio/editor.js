@@ -1,4 +1,4 @@
-import {readFigure,figureKey,maxFigureWidth} from './figures.js?v=10';
+import {readFigure,figureKey,widthHelp,resolutionText,maxFigureWidth} from './figures.js?v=11';
 import {ensureSection,orderParagraphs} from './project.js?v=10';
 import {paragraph,combine,bibliography,plain,numberForRun,runText} from './model.js?v=10';
 import {inlineHTML} from './format.js?v=10';
@@ -194,15 +194,17 @@ export class Editor {
       '</div><p class="small" data-figure-status></p>';
     const status=host.querySelector('[data-figure-status]');
     if(f){
-      status.textContent=f.filename+' · '+(f.type==='image/svg+xml'?'SVG 원본 보관 · Word·LaTeX에는 PNG 사본 삽입':'Word·LaTeX에 원본 PNG 삽입');
+      status.textContent=f.filename+' · '+resolutionText(f)+' · '+widthHelp(f);
       if(preview){
         const url=URL.createObjectURL(asset.blob);
         this.figureURLs.set(para.id,url);host.querySelector('img').src=url;
       } else status.textContent+=' · 원본을 다시 연결하세요.';
       const width=host.querySelector('[data-figure-width]');width.value=f.widthMm;
       width.onchange=()=>{
-        if(!width.value || !width.checkValidity()){width.reportValidity();width.value=f.widthMm;return;}
-        f.widthMm=width.valueAsNumber;this.change();
+        if(!Number.isFinite(width.valueAsNumber) || width.valueAsNumber<1){width.reportValidity();width.value=f.widthMm;status.textContent='1 mm 이상을 입력하세요. 저장된 폭 '+f.widthMm+' mm.';return;}
+        f.widthMm=width.valueAsNumber;
+        status.textContent=(f.widthMm>maxFigureWidth(f)?'이 폭으로 내보낼 수 없습니다. ':'')+resolutionText(f)+' · '+widthHelp(f);
+        this.change();
       };
       host.querySelector('[data-figure-remove]').onclick=()=>{
         if(!confirm('이 문단에서 그림 연결을 해제할까요? 캡션은 남습니다.'))return;
@@ -215,7 +217,7 @@ export class Editor {
       const token={};this.figureReads.set(para,token);
       input.disabled=true;status.textContent='그림 파일을 확인하고 있습니다.';
       try {
-        const {figure,blob}=await readFigure(file,f?.widthMm || 120);
+        const {figure,blob}=await readFigure(file,f?.widthMm);
         if(this.get()!==project || para.role!=='figure' || !project.paragraphs.includes(para) || this.figureReads.get(para)!==token)return;
         this.figureAssets.addAsset({projectId:project.id,paperId:figureKey(figure.id),blob});
         para.figure=figure;this.change();

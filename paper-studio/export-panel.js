@@ -1,10 +1,10 @@
 import {exportRIS} from './library-tools.js?v=10';
 import {chooseDoiRecord} from './doi-review.js?v=10';
-import {createDocx} from './docx.js?v=10';
+import {createDocx} from './docx.js?v=11';
 import {paraTitle} from './templates.js?v=10';
-import {figureIssues,prepareFigures} from './figures.js?v=10';
+import {figureIssues,prepareFigures} from './figures.js?v=11';
 import {exportReview} from './export-data.js?v=10';
-import {bibFile,latexFiles} from './latex.js?v=10';
+import {bibFile,latexFiles} from './latex.js?v=11';
 import {outputs,reference,refLabel,referenceOutput,styles,copyOutput} from './format.js?v=10';
 import {zipSync,strToU8} from './vendor/fflate.js';
 import {$,$$,esc,icon,safeName,download,toast} from './ui.js?v=10';
@@ -30,7 +30,7 @@ export function renderExports(host,p,activeParagraph,editPaper,onDoiChoice,{open
     const captions=p.paragraphs.filter(para=>para.role==='figure' && para.figure);
     const svg=captions.filter(para=>para.figure.type==='image/svg+xml').length;
     const media=[];
-    if(svg)media.push('SVG '+svg+'개는 Word·LaTeX에 PNG로 변환해 넣습니다. 백업에는 SVG 원본이 들어갑니다.');
+    if(svg)media.push('SVG '+svg+'개는 Word·LaTeX에 출력 폭 기준 600 dpi PNG로 변환해 넣습니다. 백업에는 SVG 원본이 들어갑니다.');
     if(captions.length>svg)media.push('PNG '+(captions.length-svg)+'개는 원본 비율로 넣습니다.');
     if(p.paragraphs.some(para=>para.role==='table'))media.push('표는 캡션만 포함됩니다. 표 데이터는 별도로 넣어 주세요.');
     const summary=$('[data-media-summary]',host);
