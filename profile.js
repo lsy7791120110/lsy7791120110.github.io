@@ -1,7 +1,7 @@
 window.PUBLIC_PROFILE = {
   "name": "이소연",
   "englishName": "Soyeon Lee",
-  "updated": "2026-11-15",
+  "updated": "2026-12-20",
   "master": {
     "school": "서울대학교 대학원",
     "department": "약학과 · 약학전공",
@@ -146,10 +146,10 @@ window.PUBLIC_PROFILE = {
       "id": "ai",
       "type": "digital",
       "tag": "생성형 AI · 교육 업무",
-      "period": "2025.12 - 현재",
+      "period": "2025.12 - 2026.12",
       "title": "AI를 활용한 교재와 수업 도구 제작",
       "subtitle": "문항 DB · PDF→HWPX 변환 · 성적표",
-      "description": "AI로 문항 DB와 PDF→HWPX 변환 도구, Excel 성적표를 만들었습니다. 수업자료를 편집하고 매주 테스트 결과를 정리할 때 사용합니다.",
+      "description": "AI로 문항 DB와 PDF→HWPX 변환 도구, Excel 성적표를 만들었습니다. 수업자료를 편집하고 매주 테스트 결과를 정리할 때 사용했습니다.",
       "metric": "300종 이상",
       "metricLabel": "생성형 AI를 활용한 교재용 그림 제작",
       "sections": [
@@ -159,7 +159,7 @@ window.PUBLIC_PROFILE = {
         },
         {
           "title": "성적 입력과 채점 관리",
-          "body": "성적 입력을 편하게 하고 같은 기준으로 채점하려고 Excel 성적표 도구를 만들었습니다. 성적과 정답률을 정리하고 학생별 성적표를 출력하며, 매주 주간테스트에 사용하고 있습니다."
+          "body": "성적 입력을 편하게 하고 같은 기준으로 채점하려고 Excel 성적표 도구를 만들었습니다. 성적과 정답률을 정리하고 학생별 성적표를 출력하며, 매주 주간테스트에 사용했습니다."
         },
         {
           "title": "교재와 시각 자료",
@@ -180,10 +180,16 @@ window.PUBLIC_PROFILE = {
   },
   "jobs": [
     {
+      "organization": "JW중외제약",
+      "role": "라이선스담당원",
+      "period": "2027.01 입사 예정",
+      "description": ""
+    },
+    {
       "organization": "미래탐구 목동 중등센터",
       "role": "과학 전임강사",
-      "period": "2025.12 - 현재",
-      "description": "중등 과학 수업과 교재 제작을 담당합니다. AI로 교재용 그림을 만들고 문항 관리·문서 변환·성적표 도구를 제작해 사용합니다."
+      "period": "2025.12 - 2026.12",
+      "description": "중등 과학 수업과 교재 제작을 담당했습니다. AI로 교재용 그림을 만들고 문항 관리·문서 변환·성적표 도구를 제작해 사용했습니다."
     },
     {
       "organization": "대림우등생학원",
@@ -241,7 +247,7 @@ window.PUBLIC_PROFILE = {
     "Gaussian DFT 계산 · 계산화학 수업 실습",
     "제약바이오품질실무 5기 · QC·QA 직무교육 · 2021.08.08-08.09 · 14시간"
   ],
-  "resumeSummary": "서울대학교 약학석사, 동국대학교 화학 학사. 대학원에서 화합물을 합성하고 구조를 분석했습니다. 현재 과학 강사로 일하며 AI로 교재와 문항 관리·문서 변환·성적표 도구를 만들고 있습니다.",
+  "resumeSummary": "서울대학교 약학석사, 동국대학교 화학 학사. 대학원에서 화합물을 합성하고 구조를 분석했습니다. 과학 강사로 일하며 AI를 활용해 교재와 수업 도구를 개발했습니다. 2027년 1월 JW중외제약 라이선스담당원으로 입사할 예정입니다.",
   "contact": {
     "email": "lsy779112@gmail.com",
     "linkedin": "https://www.linkedin.com/in/soyeon-lee-558439242/",
