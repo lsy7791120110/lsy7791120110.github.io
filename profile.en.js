@@ -1,7 +1,7 @@
 window.PUBLIC_PROFILE = {
   "name": "Soyeon Lee",
   "englishName": "Soyeon Lee",
-  "updated": "2026-11-15",
+  "updated": "2026-12-20",
   "master": {
     "school": "Seoul National University",
     "department": "Department of Pharmacy",
@@ -146,10 +146,10 @@ window.PUBLIC_PROFILE = {
       "id": "ai",
       "type": "digital",
       "tag": "Applied AI · education",
-      "period": "2025.12 - Present",
+      "period": "2025.12 - 2026.12",
       "title": "AI-Assisted Teaching Tools",
       "subtitle": "Question database · PDF-to-HWPX conversion · Score reports",
-      "description": "Use generative AI to build and revise a question database, a PDF-to-HWPX converter and an Excel score-report tool. These tools support teaching-material preparation and weekly tests.",
+      "description": "Used generative AI to build and revise a question database, a PDF-to-HWPX converter and an Excel score-report tool. These tools supported teaching-material preparation and weekly tests.",
       "metric": "300+",
       "metricLabel": "teaching illustrations created with generative AI",
       "sections": [
@@ -159,7 +159,7 @@ window.PUBLIC_PROFILE = {
         },
         {
           "title": "Scores and student reports",
-          "body": "Built an Excel tool to simplify score entry and apply consistent grading criteria. I use it in weekly tests to calculate scores and percentages correct and print individual student reports."
+          "body": "Built an Excel tool to simplify score entry and apply consistent grading criteria. I used it in weekly tests to calculate scores and percentages correct and print individual student reports."
         },
         {
           "title": "Textbooks and visual materials",
@@ -180,10 +180,16 @@ window.PUBLIC_PROFILE = {
   },
   "jobs": [
     {
+      "organization": "JW Pharmaceutical",
+      "role": "Licensing Specialist",
+      "period": "Jan 2027 · Incoming",
+      "description": "Scheduled to start in January 2027."
+    },
+    {
       "organization": "Time Education (Mirae Tamgu)",
       "role": "Science Instructor, Mokdong Center (Middle School Science)",
-      "period": "2025.12 - Present",
-      "description": "Teach middle school science and prepare lessons and textbooks. Use AI to create illustrations and build tools for question management, document conversion and student score reports."
+      "period": "2025.12 - 2026.12",
+      "description": "Taught middle school science and prepared lessons and textbooks. Used AI to create illustrations and build tools for question management, document conversion and student score reports."
     },
     {
       "organization": "Daerim Udeungsaeng Academy",
@@ -242,7 +248,7 @@ window.PUBLIC_PROFILE = {
     "Pharmaceutical & Biopharmaceutical Quality Training · QC/QA · 2021.08.08-08.09 · 14 h"
   ],
   "locale": "en",
-  "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I now teach science and use generative AI to develop teaching materials and tools for question management, document conversion and score reporting.",
+  "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I developed AI-assisted teaching tools and will join JW Pharmaceutical in a licensing role in January 2027.",
   "contact": {
     "email": "lsy779112@gmail.com",
     "linkedin": "https://www.linkedin.com/in/soyeon-lee-558439242/",
