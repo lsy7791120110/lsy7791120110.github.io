@@ -182,7 +182,7 @@ window.PUBLIC_PROFILE = {
     {
       "organization": "JW중외제약",
       "role": "BD & Alliance",
-      "period": "2027.01 입사 예정",
+      "period": "2027.01 –",
       "description": ""
     },
     {
@@ -247,7 +247,7 @@ window.PUBLIC_PROFILE = {
     "Gaussian DFT 계산 · 계산화학 수업 실습",
     "제약바이오품질실무 5기 · QC·QA 직무교육 · 2021.08.08-08.09 · 14시간"
   ],
-  "resumeSummary": "서울대학교 약학석사, 동국대학교 화학 학사. 대학원에서 화합물을 합성하고 구조를 분석했습니다. 과학 강사로 일하며 AI를 활용해 교재와 수업 도구를 개발했습니다. 2027년 1월 JW중외제약 BD & Alliance 직무로 입사할 예정입니다.",
+  "resumeSummary": "서울대학교 약학석사, 동국대학교 화학 학사. 대학원에서 화합물을 합성하고 구조를 분석했습니다. 과학 강사로 일하며 AI를 활용해 교재와 수업 도구를 개발했습니다. JW중외제약 · BD & Alliance (2027.01 –)",
   "contact": {
     "email": "lsy779112@gmail.com",
     "linkedin": "https://www.linkedin.com/in/soyeon-lee-558439242/",
