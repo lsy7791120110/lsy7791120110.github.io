@@ -182,8 +182,8 @@ window.PUBLIC_PROFILE = {
     {
       "organization": "JW Pharmaceutical",
       "role": "BD & Alliance",
-      "period": "Jan 2027 · Incoming",
-      "description": "Scheduled to start in January 2027."
+      "period": "Jan 2027 –",
+      "description": ""
     },
     {
       "organization": "Time Education (Mirae Tamgu)",
@@ -248,7 +248,7 @@ window.PUBLIC_PROFILE = {
     "Pharmaceutical & Biopharmaceutical Quality Training · QC/QA · 2021.08.08-08.09 · 14 h"
   ],
   "locale": "en",
-  "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I developed AI-assisted teaching tools and will join JW Pharmaceutical in BD & Alliance in January 2027.",
+  "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I developed AI-assisted teaching tools. JW Pharmaceutical · BD & Alliance (Jan 2027 –)",
   "contact": {
     "email": "lsy779112@gmail.com",
     "linkedin": "https://www.linkedin.com/in/soyeon-lee-558439242/",
