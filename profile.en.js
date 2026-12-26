@@ -1,7 +1,7 @@
 window.PUBLIC_PROFILE = {
   "name": "Soyeon Lee",
   "englishName": "Soyeon Lee",
-  "updated": "2026-12-20",
+  "updated": "2026-12-26",
   "master": {
     "school": "Seoul National University",
     "department": "Department of Pharmacy",
@@ -181,7 +181,7 @@ window.PUBLIC_PROFILE = {
   "jobs": [
     {
       "organization": "JW Pharmaceutical",
-      "role": "Licensing Specialist",
+      "role": "BD & Alliance",
       "period": "Jan 2027 · Incoming",
       "description": "Scheduled to start in January 2027."
     },
@@ -248,7 +248,7 @@ window.PUBLIC_PROFILE = {
     "Pharmaceutical & Biopharmaceutical Quality Training · QC/QA · 2021.08.08-08.09 · 14 h"
   ],
   "locale": "en",
-  "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I developed AI-assisted teaching tools and will join JW Pharmaceutical in a licensing role in January 2027.",
+  "resumeSummary": "M.S. in Pharmacy from Seoul National University and B.S. in Chemistry from Dongguk University. My graduate research focused on small-molecule synthesis and structural characterization. I developed AI-assisted teaching tools and will join JW Pharmaceutical in BD & Alliance in January 2027.",
   "contact": {
     "email": "lsy779112@gmail.com",
     "linkedin": "https://www.linkedin.com/in/soyeon-lee-558439242/",
